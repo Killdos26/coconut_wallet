@@ -104,6 +104,10 @@ jobs:
           dart run realm generate
           dart run slang
 
+      - name: Unit tests for Binance import
+        continue-on-error: true
+        run: flutter test test/utils/binance_trade_import_test.dart
+
       - name: Analyze (non-blocking)
         continue-on-error: true
         run: flutter analyze --no-fatal-infos --no-fatal-warnings

@@ -217,6 +217,11 @@ home_edit:
   avg_price: "Average Buy Price"
   avg_price_description(fiat): "Enter your average buy price per 1 BTC in ${fiat}"
   avg_price_placeholder: "Average price"
+  avg_price_import: "Import from Binance trade history"
+  avg_price_import_description: "Calculates the average from a Spot Trade History CSV or zip. The result is in USDT, so it matches when the currency is USD"
+  avg_price_import_result(count, btc, price, quote): "Filled in from ${count} BTC buys · ${btc} BTC · average ${price} ${quote}"
+  avg_price_import_no_trades: "No BTC buys found. Check that this is a Spot Trade History file"
+  avg_price_import_unsupported: "Couldn't read the file. Choose a Binance Spot Trade History CSV or zip"
   categories:
     balance: "Balance"
     wallets: "Wallets"

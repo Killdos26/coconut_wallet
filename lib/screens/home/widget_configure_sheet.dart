@@ -13,11 +13,13 @@ import 'package:coconut_wallet/providers/view_model/home/widget_configure_view_m
 import 'package:coconut_wallet/repository/shared_preference/shared_prefs_repository.dart';
 import 'package:coconut_wallet/ui/coconut/coconut_text_field.dart';
 import 'package:coconut_wallet/utils/balance_format_util.dart';
+import 'package:coconut_wallet/utils/binance_trade_import.dart';
 import 'package:coconut_wallet/utils/numeric_input_formatters.dart';
 import 'package:coconut_wallet/widgets/common/buttons/single_button.dart';
 import 'package:coconut_wallet/widgets/common/overlays/common_bottom_sheets.dart';
 import 'package:coconut_wallet/widgets/features/home/configure/home_configure_parts.dart';
 import 'package:coconut_wallet/widgets/features/home/widgets/home_widget_parts.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -135,6 +137,8 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
   final TextEditingController _fakeBalanceController = TextEditingController();
   late final TextEditingController _avgPriceController = _createAvgPriceController();
   final FocusNode _avgPriceFocusNode = FocusNode();
+  String? _importMessage;
+  bool _importFailed = false;
   final Map<int, TextEditingController> _targetControllers = {};
   final Map<int, FocusNode> _targetFocusNodes = {};
   final Map<int, GlobalKey> _targetFieldKeys = {};
@@ -147,6 +151,41 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
       _viewModel.setAvgPrice(text.isEmpty ? null : int.tryParse(text));
     });
     return controller;
+  }
+
+  /// 바이낸스 현물 체결 내역(CSV 또는 zip)을 골라 평단을 계산해 입력란에 채운다.
+  Future<void> _importBinanceTrades() async {
+    FocusScope.of(context).unfocus();
+    String message;
+    var failed = false;
+    try {
+      final picked = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
+      if (picked == null || picked.files.isEmpty) return;
+      final bytes = picked.files.single.bytes;
+      if (bytes == null) throw const BinanceTradeImportException(BinanceTradeImportError.unsupportedFile);
+      final result = BinanceTradeImport.parseFile(bytes);
+      _avgPriceController.text = result.avgPrice.round().toThousandsSeparatedString();
+      message = t.home_edit.avg_price_import_result(
+        count: result.buyCount,
+        btc: result.quantity.toStringAsFixed(8),
+        price: result.avgPrice.round().toThousandsSeparatedString(),
+        quote: result.quoteAsset,
+      );
+    } on BinanceTradeImportException catch (e) {
+      failed = true;
+      message = switch (e.error) {
+        BinanceTradeImportError.noBtcBuys => t.home_edit.avg_price_import_no_trades,
+        _ => t.home_edit.avg_price_import_unsupported,
+      };
+    } catch (_) {
+      failed = true;
+      message = t.home_edit.avg_price_import_unsupported;
+    }
+    if (!mounted) return;
+    setState(() {
+      _importMessage = message;
+      _importFailed = failed;
+    });
   }
 
   TextEditingController _targetController(int walletId) => _targetControllers.putIfAbsent(walletId, () {
@@ -464,6 +503,27 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
           onClear: _avgPriceController.clear,
         ),
       ),
+      SingleButton(
+        key: const Key('widget-configure-avg-price-import'),
+        isVerticalSubtitle: true,
+        title: t.home_edit.avg_price_import,
+        subtitle: t.home_edit.avg_price_import_description,
+        subtitleStyle: CoconutTypography.body3_12.copyWith(color: colors.secondaryText),
+        customPadding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+        backgroundColor: Colors.transparent,
+        onPressed: _importBinanceTrades,
+      ),
+      if (_importMessage != null)
+        Padding(
+          key: const Key('widget-configure-avg-price-import-message'),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Text(
+            _importMessage!,
+            style: CoconutTypography.body3_12.copyWith(
+              color: _importFailed ? colors.priceDownText : colors.secondaryText,
+            ),
+          ),
+        ),
     ];
   }
 

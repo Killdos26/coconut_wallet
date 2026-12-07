@@ -217,6 +217,11 @@ home_edit:
   avg_price: "매수 평단가"
   avg_price_description(fiat): "BTC 1개당 평균 매수 가격을 ${fiat} 기준으로 입력해 주세요"
   avg_price_placeholder: "평단가"
+  avg_price_import: "바이낸스 거래내역에서 가져오기"
+  avg_price_import_description: "현물 체결 내역(Spot Trade History) CSV 또는 zip 파일로 평단을 계산해요. 결과는 USDT 기준이라 통화를 USD로 두면 맞아요"
+  avg_price_import_result(count, btc, price, quote): "BTC 매수 ${count}건 · ${btc} BTC · 평단 ${price} ${quote}을 입력했어요"
+  avg_price_import_no_trades: "BTC 매수 기록을 찾지 못했어요. 현물 체결 내역 파일인지 확인해 주세요"
+  avg_price_import_unsupported: "파일을 읽지 못했어요. 바이낸스 현물 체결 내역 CSV나 zip 파일을 골라 주세요"
   categories:
     balance: "잔액"
     wallets: "지갑"
