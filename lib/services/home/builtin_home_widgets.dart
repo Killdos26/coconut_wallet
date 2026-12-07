@@ -10,6 +10,7 @@ import 'package:coconut_wallet/model/home/home_widget_data.dart';
 import 'package:coconut_wallet/model/home/home_widget_settings.dart';
 import 'package:coconut_wallet/providers/view_model/home/hodl_insights_view_model.dart';
 import 'package:coconut_wallet/providers/view_model/home/home_widgets_view_model.dart';
+import 'package:coconut_wallet/screens/home/avg_price_pnl_screen.dart';
 import 'package:coconut_wallet/screens/home/hodl_insights_screen.dart';
 import 'package:coconut_wallet/providers/view_model/home/wallet_stack_list_view_model.dart';
 import 'package:coconut_wallet/screens/home/wallet_stack_list_screen.dart';
@@ -219,6 +220,20 @@ List<HomeItemDefinition> builtinHomeWidgets() => [
   ),
   BuiltinHomeWidget(
     id: HomeItemIds.avgPricePnl,
+    onTap: (context, item) {
+      final settings = _settingsOf(item);
+      final avgPrice = settings.avgPrice;
+      if (avgPrice == null) return;
+      final viewModel = context.read<HomeWidgetsViewModel>();
+      AvgPricePnlScreen.open(
+        context,
+        data: viewModel,
+        walletIds: settings.walletIds,
+        fiat: _fiatOf(viewModel, settings),
+        avgPrice: avgPrice,
+        period: settings.period ?? HomeWidgetPeriod.week,
+      );
+    },
     spans: const [HomeSpan.small, HomeSpan.wide],
     category: HomeItemCategory.balance,
     settings: const HomeWidgetSettingsSpec(
