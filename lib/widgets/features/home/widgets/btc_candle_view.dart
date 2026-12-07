@@ -7,6 +7,7 @@ import 'package:coconut_wallet/extensions/int_extensions.dart';
 import 'package:coconut_wallet/services/chart/chart_data.dart';
 import 'package:coconut_wallet/services/chart/kline.dart';
 import 'package:coconut_wallet/services/chart/kline_service.dart';
+import 'package:coconut_wallet/services/chart/kline_stream.dart';
 import 'package:coconut_wallet/widgets/features/home/widgets/home_widget_parts.dart';
 import 'package:flutter/material.dart';
 
@@ -38,7 +39,7 @@ class BtcCandleView extends StatefulWidget {
   State<BtcCandleView> createState() => _BtcCandleViewState();
 }
 
-class _BtcCandleViewState extends State<BtcCandleView> {
+class _BtcCandleViewState extends State<BtcCandleView> with WidgetsBindingObserver {
   /// 위젯이 다시 만들어져도 깜빡이지 않도록 시간봉별로 마지막으로 받은 캔들을 둔다.
   static final Map<ChartInterval, List<Kline>> _cache = {};
 
@@ -46,14 +47,48 @@ class _BtcCandleViewState extends State<BtcCandleView> {
   List<Kline>? _candles;
   bool _failed = false;
   Timer? _timer;
+  KlineStream? _stream;
+  DateTime _lastPaint = DateTime.fromMillisecondsSinceEpoch(0);
   bool _disposed = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _candles = _cache[widget.interval];
     _load();
+    // 실시간 연결이 끊긴 동안을 메우는 안전망이라 주기를 느리게 둔다.
     _timer = Timer.periodic(const Duration(seconds: 60), (_) => _load());
+    _openStream();
+  }
+
+  void _openStream() {
+    _stream?.stop();
+    _stream = KlineStream(interval: widget.interval, onCandle: _onLive)..start();
+  }
+
+  void _onLive(Kline live) {
+    if (_disposed) return;
+    final current = _candles;
+    if (current == null) return; // 과거 캔들을 받기 전에는 합칠 대상이 없다.
+    final merged = mergeLiveKline(current, live);
+    _candles = merged;
+    _cache[widget.interval] = merged;
+    final now = DateTime.now();
+    // 체결이 몰려도 화면은 초당 4번까지만 다시 그린다.
+    if (now.difference(_lastPaint) < const Duration(milliseconds: 250)) return;
+    _lastPaint = now;
+    setState(() => _failed = false);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _load();
+      _openStream();
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _stream?.stop();
+    }
   }
 
   @override
@@ -65,6 +100,7 @@ class _BtcCandleViewState extends State<BtcCandleView> {
         _failed = false;
       });
       _load();
+      _openStream();
     }
   }
 
@@ -87,6 +123,8 @@ class _BtcCandleViewState extends State<BtcCandleView> {
   @override
   void dispose() {
     _disposed = true;
+    WidgetsBinding.instance.removeObserver(this);
+    _stream?.stop();
     _timer?.cancel();
     super.dispose();
   }

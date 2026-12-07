@@ -18,6 +18,14 @@ class Kline {
 
   bool get isUp => close >= open;
 
+  /// 웹소켓 kline 메시지(`{"e":"kline","k":{...}}`)의 캔들. 형식이 다르면 null.
+  static Kline? fromStream(Object? message) {
+    if (message is! Map) return null;
+    final k = message['k'];
+    if (k is! Map) return null;
+    return fromBinance([k['t'], k['o'], k['h'], k['l'], k['c'], k['v']]);
+  }
+
   /// 바이낸스 klines 응답의 한 줄 [openTime, open, high, low, close, volume, ...]. 잘못된 줄이면 null.
   static Kline? fromBinance(Object? row) {
     if (row is! List || row.length < 6) return null;
@@ -33,6 +41,16 @@ class Kline {
       volume: values[4]!,
     );
   }
+}
+
+/// 실시간으로 들어온 캔들 [live]를 [candles]에 합친다. 진행 중인 캔들이면 마지막 것을 바꾸고,
+/// 새 캔들이면 뒤에 붙이고, 이미 지난 캔들이면 무시한다. 원본은 바꾸지 않는다.
+List<Kline> mergeLiveKline(List<Kline> candles, Kline live) {
+  if (candles.isEmpty) return [live];
+  final last = candles.last;
+  if (live.time == last.time) return [...candles.sublist(0, candles.length - 1), live];
+  if (live.time > last.time) return [...candles, live];
+  return candles;
 }
 
 /// 위젯에서 고를 수 있는 시간봉. [code]는 바이낸스 interval 값.
