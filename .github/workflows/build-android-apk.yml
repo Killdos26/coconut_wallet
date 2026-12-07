@@ -115,11 +115,17 @@ jobs:
       # Maven Central이 러너 IP에 429(Too Many Requests)를 돌려주는 일시 오류가 있어 재시도한다.
       - name: Build APK
         run: |
+          set -o pipefail
           for attempt in 1 2 3 4; do
-            if flutter build apk --flavor mainnet --release --dart-define=USE_FIREBASE=false; then
+            if flutter build apk --flavor mainnet --release --dart-define=USE_FIREBASE=false 2>&1 | tee build.log; then
               exit 0
             fi
-            echo "Build attempt $attempt failed; retrying after backoff"
+            # 네트워크 일시 오류일 때만 재시도한다. 컴파일 에러 같은 확정 오류는 바로 멈춘다.
+            if ! grep -qE "Too Many Requests|Could not GET|Could not resolve|Connection (reset|timed out)|Read timed out" build.log; then
+              echo "Build failed with a non-network error; not retrying"
+              exit 1
+            fi
+            echo "Build attempt $attempt failed on a network error; retrying after backoff"
             sleep $((attempt * 60))
           done
           exit 1

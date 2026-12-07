@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
 
 import 'package:coconut_design_system/coconut_design_system.dart' show CoconutTypography;
 import 'package:coconut_wallet/design_system/context/coconut_theme_context_extension.dart';
@@ -204,7 +203,7 @@ class _TouchChartState extends State<_TouchChart> {
     final colors = context.coconutColors;
     final x = geometry.x(index);
     final onLeft = x > geometry.size.width / 2;
-    final left = (onLeft ? x - 10 - tooltipWidth : x + 10).clamp(0.0, math.max(0.0, geometry.size.width - tooltipWidth));
+    final left = (onLeft ? x - 10 - tooltipWidth : x + 10).clamp(0.0, math.max(0.0, geometry.size.width - tooltipWidth)).toDouble();
     return Positioned(
       left: left,
       top: 0,
