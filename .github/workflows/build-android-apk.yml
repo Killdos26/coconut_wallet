@@ -88,6 +88,13 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
           make trezor-android
 
+      # 정식 앱과 나란히 설치되도록 CI 빌드에서만 앱 ID를 onl.coconut.wallet.kd 로 바꾼다. (소스는 그대로 둔다)
+      - name: Set app id suffix (.kd)
+        run: |
+          sed -i 's/applicationIdSuffix ""/applicationIdSuffix ".kd"/' android/app/build.gradle
+          grep -n 'applicationIdSuffix' android/app/build.gradle
+          grep -q 'applicationIdSuffix ".kd"' android/app/build.gradle
+
       - run: flutter pub get
 
       # Makefile의 `make ready`와 같은 생성 단계
