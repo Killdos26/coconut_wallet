@@ -11,6 +11,7 @@ import 'package:coconut_wallet/screens/home/home_preset_preview_screen.dart';
 import 'package:coconut_wallet/screens/home/widget_configure_sheet.dart';
 import 'package:coconut_wallet/services/home/home_item_registry.dart';
 import 'package:coconut_wallet/services/home/home_grid_geometry.dart';
+import 'package:coconut_wallet/widgets/features/home/fold_side_panel.dart';
 import 'package:coconut_wallet/widgets/features/home/widgets/home_widget_parts.dart';
 import 'package:coconut_wallet/ui/coconut/coconut_app_bar.dart';
 import 'package:coconut_wallet/utils/text_utils.dart';
@@ -75,9 +76,12 @@ class _HomeEditScreenState extends State<HomeEditScreen> {
       definition,
       item,
       columns:
-          () => HomeGridGeometry.columnsForWidth(
-            MediaQuery.sizeOf(context).width - MediaQuery.paddingOf(context).horizontal - 32,
-          ),
+          () {
+            final width = MediaQuery.sizeOf(context).width;
+            // 폴드를 펼치면 홈은 오른쪽 고정 폭(폰과 같은 열 수)만 쓴다.
+            final homeWidth = width >= FoldSidePanel.minWidth ? FoldSidePanel.homeWidth : width;
+            return HomeGridGeometry.columnsForWidth(homeWidth - MediaQuery.paddingOf(context).horizontal - 32);
+          },
     );
   }
 

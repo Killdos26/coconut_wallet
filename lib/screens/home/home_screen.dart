@@ -35,6 +35,7 @@ import 'package:coconut_wallet/services/home/home_grid_geometry.dart';
 import 'package:coconut_wallet/services/feature/feature_launcher.dart';
 import 'package:coconut_wallet/services/feature/feature_registry.dart';
 import 'package:coconut_wallet/ui/coconut/coconut_overlays.dart';
+import 'package:coconut_wallet/widgets/features/home/fold_side_panel.dart';
 import 'package:coconut_wallet/widgets/features/home/home_app_bar.dart';
 import 'package:coconut_wallet/widgets/features/home/home_cube_pager.dart';
 import 'package:coconut_wallet/widgets/features/home/home_items_view.dart';
@@ -334,7 +335,21 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Widget _buildHome(BuildContext context) {
-    return Listener(onPointerDown: (_) => _lastTouch = DateTime.now(), child: _buildHomeLayers(context));
+    return Listener(
+      onPointerDown: (_) => _lastTouch = DateTime.now(),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // 폴드를 펼친 넓은 화면: 왼쪽엔 반투명 패널, 오른쪽엔 폰과 같은 폭의 4열 홈.
+          if (constraints.maxWidth < FoldSidePanel.minWidth) return _buildHomeLayers(context);
+          return Row(
+            children: [
+              const Expanded(child: FoldSidePanel()),
+              SizedBox(width: FoldSidePanel.homeWidth, child: _buildHomeLayers(context)),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Widget _buildHomeLayers(BuildContext context) {
