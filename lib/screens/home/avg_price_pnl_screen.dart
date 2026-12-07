@@ -133,7 +133,7 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
                   key: const Key('avg-price-pnl-detail'),
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                   children: [
-                    _buildSummary(context, analysis, prices!.last),
+                    _buildSummary(context, data, analysis, prices!.last),
                     const SizedBox(height: 20),
                     _buildPeriodChips(context),
                     const SizedBox(height: 12),
@@ -284,9 +284,22 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
     );
   }
 
-  Widget _buildSummary(BuildContext context, AvgPricePnlAnalysis analysis, int currentPrice) {
+  /// 앱 기본 통화(예: 원화)로 환산한 금액. 같은 통화이거나 시세가 없으면 null.
+  String? _localText(HomeWidgetsViewModel data, double amount, {bool signed = false}) {
+    final local = data.fiat;
+    if (local == _fiat) return null;
+    final value = data.convertFiat(amount, from: _fiat, to: local);
+    if (value == null) return null;
+    return '≈ ${signed ? formatSignedFiat(value, local) : '${local.symbol}${_number(value)}'}';
+  }
+
+  Widget _buildSummary(BuildContext context, HomeWidgetsViewModel data, AvgPricePnlAnalysis analysis, int currentPrice) {
     final colors = context.coconutColors;
     Color tone(double value) => homePriceColorOf(context, value, neutral: colors.primaryText);
+    Widget? localLine(String? text, {Color? color}) =>
+        text == null
+            ? null
+            : Text(text, style: CoconutTypography.caption_10_Number.copyWith(color: color ?? colors.tertiaryText));
     Widget pnlColumn(String title, double amount, double rate) => Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -301,6 +314,7 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
             _signed(amount),
             style: CoconutTypography.body3_12_Number.copyWith(color: tone(amount)),
           ),
+          if (localLine(_localText(data, amount, signed: true), color: tone(amount)) case final line?) line,
         ],
       ),
     );
@@ -317,6 +331,7 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
           key: const Key('avg-price-pnl-total-value'),
           style: CoconutTypography.heading4_18_NumberBold.copyWith(fontSize: 30, color: colors.primaryText),
         ),
+        if (localLine(_localText(data, analysis.totalValue)) case final line?) line,
         const SizedBox(height: 4),
         Text(
           '${t.avg_pnl_detail.avg_price} ${_fiat.symbol}${analysis.currentAvg.round().toThousandsSeparatedString()}'

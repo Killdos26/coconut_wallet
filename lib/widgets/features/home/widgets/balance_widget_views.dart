@@ -391,6 +391,9 @@ class AvgPricePnlView extends StatelessWidget {
   /// (현재가 - 평단) / 평단
   final double? rate;
 
+  /// 앱 기본 통화로 환산한 손익(예: -₩10,650,000). 없으면 표시하지 않는다.
+  final String? secondaryText;
+
   /// 위 금액들의 부호. 색을 정한다.
   final int sign;
   final String avgPriceLabel;
@@ -409,6 +412,7 @@ class AvgPricePnlView extends StatelessWidget {
     required this.title,
     required this.pnlText,
     required this.rate,
+    this.secondaryText,
     required this.sign,
     required this.avgPriceLabel,
     required this.avgPriceText,
@@ -465,7 +469,27 @@ class AvgPricePnlView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        HomeTrendChange(key: const Key('avg-price-pnl-rate'), rate: rate),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            HomeTrendChange(key: const Key('avg-price-pnl-rate'), rate: rate),
+            if (secondaryText != null) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '≈ $secondaryText',
+                    key: const Key('avg-price-pnl-secondary'),
+                    maxLines: 1,
+                    style: CoconutTypography.caption_10_Number.copyWith(color: tone),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ],
     );
     final prices = Column(

@@ -330,6 +330,13 @@ String formatHomeFiat(int? amount, FiatCode fiat, {bool withSymbol = true}) {
   return withSymbol ? '${fiat.symbol} $text' : text;
 }
 
+/// 부호를 앞에 붙인 금액. 예: -₩10,650,000
+String formatSignedFiat(double amount, FiatCode fiat) {
+  final rounded = amount.round();
+  final sign = rounded > 0 ? '+' : (rounded < 0 ? '-' : '');
+  return '$sign${fiat.symbol}${rounded.abs().toThousandsSeparatedString()}';
+}
+
 String formatHomeRate(double rate) => '${(rate.abs() * 100).toStringAsFixed(2)}%';
 
 String formatHomeRelativeTime(DateTime time, DateTime now) {

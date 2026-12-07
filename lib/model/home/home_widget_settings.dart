@@ -68,6 +68,9 @@ class HomeWidgetSettingsSpec {
   /// 값은 위젯 설정([HomeWidgetSettings.avgPrice])에 저장한다.
   final bool avgPrice;
 
+  /// 통화를 하나만 고르는 위젯의 기본 통화. null이면 앱 기본 통화.
+  final FiatCode? defaultFiat;
+
   /// 고를 수 있는 위젯 크기
   /// 고른 크기는 [HomeItem.span]에 저장한다.
   final List<HomeSpan> sizes;
@@ -81,6 +84,7 @@ class HomeWidgetSettingsSpec {
     this.fakeBalance = false,
     this.goals = false,
     this.avgPrice = false,
+    this.defaultFiat,
     this.sizes = const [],
   });
 

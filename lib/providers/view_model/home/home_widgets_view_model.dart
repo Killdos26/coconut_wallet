@@ -155,6 +155,15 @@ class HomeWidgetsViewModel extends ChangeNotifier {
 
   int? priceOf(FiatCode fiatCode) => _priceProvider.getBitcoinPriceForFiat(fiatCode);
 
+  /// [amount]($from 기준)를 [to] 통화로 바꾼다. 두 통화의 BTC 시세 비율을 환율로 쓴다. 시세가 없으면 null.
+  double? convertFiat(double amount, {required FiatCode from, required FiatCode to}) {
+    if (from == to) return amount;
+    final fromPrice = priceOf(from);
+    final toPrice = priceOf(to);
+    if (fromPrice == null || toPrice == null || fromPrice <= 0) return null;
+    return amount * toPrice / fromPrice;
+  }
+
   int? fiatValueOf(int sats, FiatCode fiatCode) {
     final price = priceOf(fiatCode);
     return price == null ? null : FiatUtil.calculateFiatAmount(sats, price);

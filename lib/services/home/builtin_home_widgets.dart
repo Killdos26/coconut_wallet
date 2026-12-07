@@ -85,6 +85,10 @@ List<FiatCode> fiatsWithDefaultFirst(FiatCode selected) => [
   ...FiatCode.values.where((fiat) => fiat != selected),
 ];
 
+/// 평단 손익 위젯은 바이낸스 기준이라 저장된 통화가 없으면 USD를 쓴다.
+FiatCode _avgPnlFiatOf(HomeWidgetsViewModel viewModel, HomeWidgetSettings settings) =>
+    settings.fiats?.first ?? FiatCode.USD;
+
 FiatCode _fiatOf(HomeWidgetsViewModel viewModel, HomeWidgetSettings settings) =>
     settings.fiats?.first ?? viewModel.fiat;
 
@@ -229,7 +233,7 @@ List<HomeItemDefinition> builtinHomeWidgets() => [
         context,
         data: viewModel,
         walletIds: settings.walletIds,
-        fiat: _fiatOf(viewModel, settings),
+        fiat: _avgPnlFiatOf(viewModel, settings),
         avgPrice: avgPrice,
         trades: settings.trades,
         period: settings.period ?? HomeWidgetPeriod.week,
@@ -243,17 +247,18 @@ List<HomeItemDefinition> builtinHomeWidgets() => [
       period: true,
       periods: [HomeWidgetPeriod.week, HomeWidgetPeriod.month],
       avgPrice: true,
+      defaultFiat: FiatCode.USD,
       sizes: [HomeSpan.wide, HomeSpan.small],
     ),
     isLoading:
         (viewModel, settings) =>
             viewModel.isWalletDataLoading ||
-            viewModel.isPriceLoading(_fiatOf(viewModel, settings)) ||
-            viewModel.isDailyClosesLoading(_fiatOf(viewModel, settings)),
+            viewModel.isPriceLoading(_avgPnlFiatOf(viewModel, settings)) ||
+            viewModel.isDailyClosesLoading(_avgPnlFiatOf(viewModel, settings)),
     name: () => t.home_widgets.avg_price_pnl,
     builder: (context, viewModel, item) {
       final settings = _settingsOf(item);
-      final fiat = _fiatOf(viewModel, settings);
+      final fiat = _avgPnlFiatOf(viewModel, settings);
       final pnl = viewModel.avgPricePnl(
         walletIds: settings.walletIds,
         fiat: fiat,
@@ -262,6 +267,9 @@ List<HomeItemDefinition> builtinHomeWidgets() => [
         trades: settings.trades,
       );
       final sign = pnl == null ? 0 : pnl.pnl.round().sign;
+      // 입력 기준(USD) 옆에 앱 기본 통화(예: 원화)로 환산한 손익도 같이 보여 준다.
+      final localFiat = viewModel.fiat;
+      final local = pnl == null || localFiat == fiat ? null : viewModel.convertFiat(pnl.pnl, from: fiat, to: localFiat);
       return AvgPricePnlView(
         title: '${t.home_widgets.avg_price_pnl} (${fiat.code})',
         pnlText:
@@ -269,6 +277,7 @@ List<HomeItemDefinition> builtinHomeWidgets() => [
                 ? null
                 : '${sign > 0 ? '+' : (sign < 0 ? '-' : '')}${pnl.pnl.abs().round().toThousandsSeparatedString()}',
         rate: pnl?.rate,
+        secondaryText: local == null ? null : formatSignedFiat(local, localFiat),
         sign: sign,
         avgPriceLabel: t.home_widgets.avg_price,
         avgPriceText: formatHomeFiat(settings.avgPrice, fiat),

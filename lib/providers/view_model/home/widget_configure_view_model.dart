@@ -56,7 +56,7 @@ class WidgetConfigureViewModel extends ChangeNotifier {
     _fiats = switch (spec.currencies) {
       HomeWidgetCurrencyMode.none => const [],
       _ when initial?.fiats != null => initial!.fiats!.take(spec.maxCurrencies).toList(),
-      HomeWidgetCurrencyMode.single => [defaultFiat],
+      HomeWidgetCurrencyMode.single => [spec.defaultFiat ?? defaultFiat],
       HomeWidgetCurrencyMode.multiple => fiatOptions.take(spec.maxCurrencies).toList(),
     };
     _span = spec.sizes.isEmpty ? null : (spec.sizes.contains(initialSpan) ? initialSpan : spec.sizes.first);
