@@ -94,6 +94,7 @@ class WidgetConfigureViewModel extends ChangeNotifier {
   }
 
   bool get hasTrades => _trades != null;
+  List<TradeRecord>? get trades => _trades;
 
   void selectSpan(HomeSpan span) {
     _span = span;

@@ -34,7 +34,21 @@ class TradeRecord {
   final double qty;
   final double amount;
 
-  const TradeRecord({required this.day, required this.isBuy, required this.qty, required this.amount});
+  /// 거래소 주문번호와 체결 시각 문자열. 같은 거래를 다시 가져왔을 때 중복을 가리는 데 쓴다. 없으면 빈 문자열.
+  final String orderNo;
+  final String time;
+
+  const TradeRecord({
+    required this.day,
+    required this.isBuy,
+    required this.qty,
+    required this.amount,
+    this.orderNo = '',
+    this.time = '',
+  });
+
+  /// 같은 거래인지 가리는 키. 같은 주문이 나눠 체결된 건 시각이나 수량이 달라 서로 다른 키가 된다.
+  String get key => '$orderNo|$time|${isBuy ? 'B' : 'S'}|$qty|$amount';
 
   static int dayKeyOf(DateTime date) => date.year * 10000 + date.month * 100 + date.day;
 
@@ -42,10 +56,16 @@ class TradeRecord {
 
   @override
   bool operator ==(Object other) =>
-      other is TradeRecord && other.day == day && other.isBuy == isBuy && other.qty == qty && other.amount == amount;
+      other is TradeRecord &&
+      other.day == day &&
+      other.isBuy == isBuy &&
+      other.qty == qty &&
+      other.amount == amount &&
+      other.orderNo == orderNo &&
+      other.time == time;
 
   @override
-  int get hashCode => Object.hash(day, isBuy, qty, amount);
+  int get hashCode => Object.hash(day, isBuy, qty, amount, orderNo, time);
 }
 
 /// 위젯 정의가 지원하는 설정 항목
@@ -141,13 +161,24 @@ class HomeWidgetSettings {
     if (value is! List) return null;
     final trades = <TradeRecord>[];
     for (final entry in value) {
-      if (entry is! List || entry.length != 4) continue;
+      if (entry is! List || (entry.length != 4 && entry.length != 6)) continue;
       final day = entry[0];
       final side = entry[1];
       final qty = entry[2];
       final amount = entry[3];
+      final orderNo = entry.length == 6 && entry[4] is String ? entry[4] as String : '';
+      final time = entry.length == 6 && entry[5] is String ? entry[5] as String : '';
       if (day is int && side is int && qty is num && amount is num && qty > 0 && amount >= 0) {
-        trades.add(TradeRecord(day: day, isBuy: side == 1, qty: qty.toDouble(), amount: amount.toDouble()));
+        trades.add(
+          TradeRecord(
+            day: day,
+            isBuy: side == 1,
+            qty: qty.toDouble(),
+            amount: amount.toDouble(),
+            orderNo: orderNo,
+            time: time,
+          ),
+        );
       }
     }
     return trades.isEmpty ? null : trades;
@@ -160,7 +191,7 @@ class HomeWidgetSettings {
     if (avgPrice != null) _avgPriceKey: avgPrice,
     if (avgPrice != null && trades != null)
       _tradesKey: [
-        for (final trade in trades!) [trade.day, trade.isBuy ? 1 : 0, trade.qty, trade.amount],
+        for (final trade in trades!) [trade.day, trade.isBuy ? 1 : 0, trade.qty, trade.amount, trade.orderNo, trade.time],
       ],
   };
 

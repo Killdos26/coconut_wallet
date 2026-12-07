@@ -13,6 +13,7 @@ import 'package:coconut_wallet/providers/view_model/home/widget_configure_view_m
 import 'package:coconut_wallet/repository/shared_preference/shared_prefs_repository.dart';
 import 'package:coconut_wallet/ui/coconut/coconut_text_field.dart';
 import 'package:coconut_wallet/utils/balance_format_util.dart';
+import 'package:coconut_wallet/services/home/trade_ledger.dart';
 import 'package:coconut_wallet/utils/binance_trade_import.dart';
 import 'package:coconut_wallet/utils/numeric_input_formatters.dart';
 import 'package:coconut_wallet/widgets/common/buttons/single_button.dart';
@@ -164,12 +165,20 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
       final bytes = picked.files.single.bytes;
       if (bytes == null) throw const BinanceTradeImportException(BinanceTradeImportError.unsupportedFile);
       final result = BinanceTradeImport.parseFile(bytes);
-      _avgPriceController.text = result.avgPrice.round().toThousandsSeparatedString();
-      _viewModel.setTrades(result.trades);
+      // 이미 가져온 거래가 있으면 합친다. 평단 입력란을 바꾸면 거래가 지워지므로 먼저 합쳐 둔다.
+      final before = _viewModel.trades ?? const <TradeRecord>[];
+      final merged = TradeLedger.merge(before, result.trades);
+      final summary = TradeLedger.summarize(merged);
+      if (summary == null || summary.quantity <= 0) {
+        throw const BinanceTradeImportException(BinanceTradeImportError.noBtcBuys);
+      }
+      _avgPriceController.text = summary.avgPrice.round().toThousandsSeparatedString();
+      _viewModel.setTrades(merged);
       message = t.home_edit.avg_price_import_result(
-        count: result.buyCount,
-        btc: result.quantity.toStringAsFixed(8),
-        price: result.avgPrice.round().toThousandsSeparatedString(),
+        added: merged.length - (before.isNotEmpty && merged.length >= before.length ? before.length : 0),
+        total: merged.length,
+        btc: summary.quantity.toStringAsFixed(8),
+        price: summary.avgPrice.round().toThousandsSeparatedString(),
         quote: result.quoteAsset,
       );
     } on BinanceTradeImportException catch (e) {
@@ -514,6 +523,7 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
         backgroundColor: Colors.transparent,
         onPressed: _importBinanceTrades,
       ),
+      if (viewModel.trades case final trades? when trades.isNotEmpty) ..._buildTradeStatus(viewModel, trades),
       if (_importMessage != null)
         Padding(
           key: const Key('widget-configure-avg-price-import-message'),
@@ -525,6 +535,39 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
             ),
           ),
         ),
+    ];
+  }
+
+  /// 저장된 거래 현황과 지우기 버튼
+  List<Widget> _buildTradeStatus(WidgetConfigureViewModel viewModel, List<TradeRecord> trades) {
+    final colors = context.coconutColors;
+    String date(int day) =>
+        '${day ~/ 10000}-${((day ~/ 100) % 100).toString().padLeft(2, '0')}-${(day % 100).toString().padLeft(2, '0')}';
+    return [
+      Padding(
+        key: const Key('widget-configure-avg-price-trade-status'),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+        child: Text(
+          t.home_edit.avg_price_trades_status(count: trades.length, from: date(trades.first.day), to: date(trades.last.day)),
+          style: CoconutTypography.body3_12.copyWith(color: colors.secondaryText),
+        ),
+      ),
+      SingleButton(
+        key: const Key('widget-configure-avg-price-trades-clear'),
+        title: t.home_edit.avg_price_trades_clear,
+        customPadding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+        backgroundColor: Colors.transparent,
+        onPressed: () {
+          FocusScope.of(context).unfocus();
+          // 입력란을 비우면 평단과 거래 내역이 함께 지워진다.
+          _avgPriceController.clear();
+          viewModel.setTrades(null);
+          setState(() {
+            _importMessage = t.home_edit.avg_price_trades_cleared;
+            _importFailed = false;
+          });
+        },
+      ),
     ];
   }
 

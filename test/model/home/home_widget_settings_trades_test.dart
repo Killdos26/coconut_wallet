@@ -8,7 +8,7 @@ void main() {
     const settings = HomeWidgetSettings(
       avgPrice: 54773,
       trades: [
-        TradeRecord(day: 20261203, isBuy: true, qty: 0.4995, amount: 25000),
+        TradeRecord(day: 20261203, isBuy: true, qty: 0.4995, amount: 25000, orderNo: '101', time: '2026-12-03 08:00:00'),
         TradeRecord(day: 20261206, isBuy: false, qty: 0.25, amount: 17500),
       ],
     );

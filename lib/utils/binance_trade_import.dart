@@ -77,6 +77,7 @@ class BinanceTradeImport {
 
     final header = _splitCsvLine(lines.first).map((e) => e.trim().toLowerCase()).toList();
     int col(String name) => header.indexOf(name);
+    final orderCol = col('order no');
     final timeCol = col('time');
     final pairCol = col('pair');
     final sideCol = col('side');
@@ -104,6 +105,7 @@ class BinanceTradeImport {
       trades.add(
         _Trade(
           order: i,
+          orderNo: cell(orderCol),
           time: cell(timeCol),
           isBuy: side == 'BUY',
           quote: quote,
@@ -155,12 +157,16 @@ class BinanceTradeImport {
                 isBuy: true,
                 qty: trade.executed - (trade.feeAsset == 'BTC' ? trade.feeValue : 0),
                 amount: trade.amount + (trade.feeAsset == trade.quote ? trade.feeValue : 0),
+                orderNo: trade.orderNo,
+                time: trade.time,
               )
               : TradeRecord(
                 day: day,
                 isBuy: false,
                 qty: trade.executed + (trade.feeAsset == 'BTC' ? trade.feeValue : 0),
                 amount: trade.amount,
+                orderNo: trade.orderNo,
+                time: trade.time,
               ),
         );
       }
@@ -266,6 +272,7 @@ class BinanceTradeImport {
 
 class _Trade {
   final int order;
+  final String orderNo;
   final String time;
   final bool isBuy;
   final String quote;
@@ -276,6 +283,7 @@ class _Trade {
 
   const _Trade({
     required this.order,
+    required this.orderNo,
     required this.time,
     required this.isBuy,
     required this.quote,

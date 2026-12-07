@@ -29,6 +29,8 @@ void main() {
     expect(result.trades.first.isBuy, isTrue);
     expect(result.trades.first.qty, closeTo(0.4995, 1e-12));
     expect(result.trades.first.amount, closeTo(25000, 1e-9));
+    expect(result.trades.first.orderNo, '1');
+    expect(result.trades.first.time, '2026-12-03 08:00:00');
     expect(result.trades.last.day, 20261205);
     expect(result.trades.last.qty, closeTo(0.5, 1e-12));
   });
