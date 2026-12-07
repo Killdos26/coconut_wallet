@@ -515,13 +515,19 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
       ),
       SingleButton(
         key: const Key('widget-configure-avg-price-import'),
-        isVerticalSubtitle: true,
         title: t.home_edit.avg_price_import,
-        subtitle: t.home_edit.avg_price_import_description,
-        subtitleStyle: CoconutTypography.body3_12.copyWith(color: colors.secondaryText),
-        customPadding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+        customPadding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
         backgroundColor: Colors.transparent,
         onPressed: _importBinanceTrades,
+      ),
+      // 버튼 안의 부제는 글자가 너무 작아져서 설명은 따로 보여 준다.
+      Padding(
+        key: const Key('widget-configure-avg-price-import-description'),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        child: Text(
+          t.home_edit.avg_price_import_description,
+          style: CoconutTypography.body3_12.copyWith(color: colors.secondaryText),
+        ),
       ),
       if (viewModel.trades case final trades? when trades.isNotEmpty) ..._buildTradeStatus(viewModel, trades),
       if (_importMessage != null)
