@@ -134,6 +134,7 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
   );
   final TextEditingController _fakeBalanceController = TextEditingController();
   late final TextEditingController _avgPriceController = _createAvgPriceController();
+  final FocusNode _avgPriceFocusNode = FocusNode();
   final Map<int, TextEditingController> _targetControllers = {};
   final Map<int, FocusNode> _targetFocusNodes = {};
   final Map<int, GlobalKey> _targetFieldKeys = {};
@@ -232,6 +233,7 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
   void dispose() {
     _fakeBalanceController.dispose();
     _avgPriceController.dispose();
+    _avgPriceFocusNode.dispose();
     _fakeBalanceFocusNode.dispose();
     _scrollController.dispose();
     for (final controller in _targetControllers.values) {
@@ -452,6 +454,7 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
           placeholderText: t.home_edit.avg_price_placeholder,
           isLengthVisible: false,
           controller: _avgPriceController,
+          focusNode: _avgPriceFocusNode,
           onChanged: (text) {},
           backgroundColor: colors.inputSurface,
           maxLength: 15,
