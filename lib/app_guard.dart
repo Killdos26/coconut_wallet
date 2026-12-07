@@ -10,6 +10,7 @@ import 'package:coconut_wallet/enums/network_enums.dart';
 import 'package:coconut_wallet/localization/strings.g.dart';
 import 'package:coconut_wallet/providers/auth_provider.dart';
 import 'package:coconut_wallet/providers/connectivity_provider.dart';
+import 'package:coconut_wallet/providers/preferences/preference_provider.dart';
 import 'package:coconut_wallet/providers/node_provider/node_provider.dart';
 import 'package:coconut_wallet/providers/price_provider.dart';
 import 'package:coconut_wallet/providers/wallet_provider.dart';
@@ -258,7 +259,7 @@ class _AppGuardState extends State<AppGuard> {
       alignment: Alignment.topLeft,
       children: [
         widget.child,
-        if (_isPaused && AppGuard._isPrivacyEnabled)
+        if (_isPaused && AppGuard._isPrivacyEnabled && context.read<PreferenceProvider>().isPrivacyScreenEnabled)
           ColoredBox(color: context.coconutColors.background, child: const Center(child: CoconutLogoIcon())),
       ],
     );

@@ -1194,6 +1194,8 @@ pin_setting_screen:
   set_to_6_digit: "6자리 비밀번호로 설정하기"
   set_to_4_digit: "4자리 비밀번호로 설정하기"
 settings_screen:
+  privacy_screen: "백그라운드 화면 가리기"
+  privacy_screen_description: "앱을 백그라운드로 보내면 최근 앱 목록에서 화면 대신 로고를 보여줘요"
   disable_app_lock_title: "앱 잠금을 해제할까요?"
   disable_app_lock_description: "잔액이 있는 핫월렛을 보유하고 있어요. 앱 잠금을 해제하면 핫월렛 송금과 니모닉 조회 시 앱 비밀번호나 생체인증을 요청하지 않아요."
   disable_app_lock_confirm: "잠금 해제"

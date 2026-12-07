@@ -263,6 +263,22 @@ class _AppSettingsScreen extends State<AppSettingsScreen> {
                           ),
                         ),
                       ),
+                      SingleButton(
+                        title: t.settings_screen.privacy_screen,
+                        subtitle: t.settings_screen.privacy_screen_description,
+                        isVerticalSubtitle: true,
+                        rightElement: Selector<PreferenceProvider, bool>(
+                          selector: (_, provider) => provider.isPrivacyScreenEnabled,
+                          builder:
+                              (context, isOn, _) => _buildSwitch(
+                                isOn: isOn,
+                                onChanged: (value) {
+                                  context.read<PreferenceProvider>().changeIsPrivacyScreenEnabled(value);
+                                  vibrateExtraLight();
+                                },
+                              ),
+                        ),
+                      ),
                       if (viewModel.canCheckBiometrics && viewModel.isSetPin)
                         _focus(
                           AppSettingsTarget.biometrics,

@@ -49,7 +49,11 @@ class PreferenceProvider extends ChangeNotifier {
 
   /// 홈 화면 잔액 숨기기 on/off 여부
   late bool _isBalanceHidden;
+  late bool _isPrivacyScreenDisabled;
   bool get isBalanceHidden => _isBalanceHidden;
+
+  /// 앱을 백그라운드로 보낼 때(최근 앱 목록 등) 화면을 가릴지. 기본은 켬.
+  bool get isPrivacyScreenEnabled => !_isPrivacyScreenDisabled;
 
   late bool _isFakeBalanceActive;
   bool get isFakeBalanceActive => _isFakeBalanceActive;
@@ -186,6 +190,7 @@ class PreferenceProvider extends ChangeNotifier {
     _isFiatBalanceHidden = _sharedPrefs.getBool(SharedPrefKeys.kIsFiatBalanceHidden);
     _isFakeBalanceActive = _fakeBalanceTotalBtc != null;
     _isBalanceHidden = _sharedPrefs.getBool(SharedPrefKeys.kIsBalanceHidden);
+    _isPrivacyScreenDisabled = _sharedPrefs.getBool(SharedPrefKeys.kIsPrivacyScreenDisabled);
     _homeAddWalletOption = HomeAddWalletOption.values.firstWhere(
       (option) => option.name == _sharedPrefs.getString(SharedPrefKeys.kHomeAddWalletOption),
       orElse: () => HomeAddWalletOption.all,
@@ -360,6 +365,12 @@ class PreferenceProvider extends ChangeNotifier {
   }
 
   /// 홈 화면 잔액 숨기기
+  Future<void> changeIsPrivacyScreenEnabled(bool isOn) async {
+    _isPrivacyScreenDisabled = !isOn;
+    await _sharedPrefs.setBool(SharedPrefKeys.kIsPrivacyScreenDisabled, !isOn);
+    notifyListeners();
+  }
+
   Future<void> changeIsBalanceHidden(bool isOn) async {
     _isBalanceHidden = isOn;
     await _sharedPrefs.setBool(SharedPrefKeys.kIsBalanceHidden, isOn);

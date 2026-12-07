@@ -18,6 +18,7 @@ class SharedPrefKeys {
   static const String kShowOnlyUnusedAddresses = "SHOW_ONLY_UNUSED_ADDRESSES";
   static const String kReceivingTooltipLastShownDate = "RECEIVING_TOOLTIP_LAST_SHOWN_DATE";
   static const String kChangeTooltipLastShownDate = "CHANGE_TOOLTIP_LAST_SHOWN_DATE";
+  static const String kIsPrivacyScreenDisabled = "IS_PRIVACY_SCREEN_DISABLED"; // 앱을 백그라운드로 보낼 때 화면 가리기를 끔(기본은 켬)
   static const String kIsBalanceHidden = "IS_BALANCE_HIDDEN";
   static const String kIsFiatBalanceHidden = "IS_FIAT_BALANCE_HIDDEN";
   // deprecated
@@ -138,6 +139,7 @@ class SharedPrefKeys {
     kWalletTargetSatsMap,
     kWalletAppearanceMap,
     kAllFeaturesRecentIds,
+    kIsPrivacyScreenDisabled,
     kFoldPanelItems,
     kFoldPanelIndicators,
     kAddWalletHintDismissed,
