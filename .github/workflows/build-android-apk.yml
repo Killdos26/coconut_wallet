@@ -82,10 +82,12 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           echo "release=$IS_RELEASE" >> "$GITHUB_OUTPUT"
-          if [ "$IS_RELEASE" != "true" ]; then exit 0; fi
           full=$(grep -m1 '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//')
           base=${full%%+*}
           build=${full##*+}
+          # 빌드 번호(versionCode)는 릴리즈가 아닌 빌드도 항상 올린다. 그래야 푸시로 만든 APK도 설치된 앱 위에 업데이트된다.
+          echo "build_number=$(( build + RUN_NUMBER ))" >> "$GITHUB_OUTPUT"
+          if [ "$IS_RELEASE" != "true" ]; then exit 0; fi
           if [ -n "$RELEASE_TAG" ]; then
             # Releases 화면에서 만든 릴리즈: 태그 이름이 곧 앱 버전이다.
             version=${RELEASE_TAG#v}
@@ -175,7 +177,7 @@ jobs:
       # Maven Central이 러너 IP에 429(Too Many Requests)를 돌려주는 일시 오류가 있어 재시도한다.
       - name: Build APK
         env:
-          VERSION_ARGS: ${{ steps.version.outputs.release == 'true' && format('--build-name {0} --build-number {1}', steps.version.outputs.version, steps.version.outputs.build_number) || '' }}
+          VERSION_ARGS: ${{ steps.version.outputs.release == 'true' && format('--build-name {0} --build-number {1}', steps.version.outputs.version, steps.version.outputs.build_number) || format('--build-number {0}', steps.version.outputs.build_number) }}
         run: |
           set -o pipefail
           for attempt in 1 2 3 4; do
