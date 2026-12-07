@@ -168,7 +168,7 @@ jobs:
 
       - name: Unit tests for Binance import
         continue-on-error: true
-        run: flutter test test/utils/binance_trade_import_test.dart test/services/home/avg_price_pnl_analysis_test.dart test/model/home/home_widget_settings_trades_test.dart test/services/home/trade_ledger_test.dart test/services/chart/chart_indicators_test.dart test/screens/home/btc_wave_screen_test.dart test/widgets/features/home/fold_side_panel_test.dart test/services/chart/kline_stream_test.dart
+        run: flutter test test/utils/binance_trade_import_test.dart test/services/home/avg_price_pnl_analysis_test.dart test/model/home/home_widget_settings_trades_test.dart test/services/home/trade_ledger_test.dart test/services/chart/chart_indicators_test.dart test/screens/home/btc_wave_screen_test.dart test/widgets/features/home/fold_side_panel_test.dart test/services/chart/kline_stream_test.dart test/model/home/fold_panel_item_test.dart
 
       - name: Analyze (non-blocking)
         continue-on-error: true

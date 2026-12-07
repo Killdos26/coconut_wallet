@@ -12,6 +12,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+/// 폴드 패널에 넣을 수 있는 평단 손익 차트 카드.
+enum PnlPanelChart { netWorth, rate, daily, profits, avgTrend }
+
 /// 평단 손익 위젯을 누르면 여는 상세 화면.
 /// 평가금액, 누적 수익률, 일별 손익, 누적 평가손익 차트를 보여 주고, 차트를 터치하면 그날의 값을 툴팁으로 보여 준다.
 class AvgPricePnlScreen extends StatefulWidget {
@@ -25,6 +28,9 @@ class AvgPricePnlScreen extends StatefulWidget {
   final List<TradeRecord>? trades;
   final HomeWidgetPeriod initialPeriod;
 
+  /// 폴드 왼쪽 패널처럼 화면 없이 차트 카드 하나만 넣을 때 고른 차트. null이면 전체 상세 화면.
+  final PnlPanelChart? embeddedChart;
+
   const AvgPricePnlScreen({
     super.key,
     required this.walletIds,
@@ -32,6 +38,7 @@ class AvgPricePnlScreen extends StatefulWidget {
     required this.avgPrice,
     required this.initialPeriod,
     this.trades,
+    this.embeddedChart,
   });
 
   static Future<void> open(
@@ -110,6 +117,31 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
               today: DateTime.now(),
               trades: widget.trades,
             );
+    final embedded = widget.embeddedChart;
+    if (embedded != null) {
+      if (analysis == null) {
+        return SizedBox(
+          height: 120,
+          child: Center(
+            child:
+                closesLoading || data.isPriceLoading(_fiat)
+                    ? const CircularProgressIndicator()
+                    : Text(
+                      t.avg_pnl_detail.unavailable,
+                      style: CoconutTypography.body3_12.copyWith(color: colors.tertiaryText),
+                    ),
+          ),
+        );
+      }
+      return switch (embedded) {
+        PnlPanelChart.netWorth => _netWorthCard(context, analysis),
+        PnlPanelChart.rate => _rateCard(context, analysis),
+        PnlPanelChart.daily => _dailyCard(context, analysis),
+        PnlPanelChart.profits => _profitsCard(context, analysis),
+        PnlPanelChart.avgTrend =>
+          analysis.fromTrades ? _avgTrendCard(context, analysis) : _netWorthCard(context, analysis),
+      };
+    }
     return Scaffold(
       backgroundColor: colors.homeBackground,
       appBar: CoconutAppBar.build(
@@ -137,7 +169,33 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
                     const SizedBox(height: 20),
                     _buildPeriodChips(context),
                     const SizedBox(height: 12),
-                    _buildCard(
+                    _netWorthCard(context, analysis),
+                    const SizedBox(height: 12),
+                    _rateCard(context, analysis),
+                    const SizedBox(height: 12),
+                    _dailyCard(context, analysis),
+                    const SizedBox(height: 12),
+                    _profitsCard(context, analysis),
+                    if (analysis.fromTrades) ...[
+                      const SizedBox(height: 12),
+                      _avgTrendCard(context, analysis),
+                      const SizedBox(height: 12),
+                      _buildTradeSummary(context, analysis),
+                    ],
+                    const SizedBox(height: 16),
+                    Text(
+                      t.avg_pnl_detail.note,
+                      style: CoconutTypography.caption_10.copyWith(color: colors.tertiaryText),
+                    ),
+                  ],
+                ),
+      ),
+    );
+  }
+
+  Widget _netWorthCard(BuildContext context, AvgPricePnlAnalysis analysis) {
+    final colors = context.coconutColors;
+    return _buildCard(
                       context,
                       title: t.avg_pnl_detail.net_worth,
                       description: t.avg_pnl_detail.net_worth_desc,
@@ -168,9 +226,12 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
                         axisLabel: _axisAmount,
                         tooltipValue: (value) => '${_fiat.symbol}${_number(value)}',
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    _buildCard(
+                    );
+  }
+
+  Widget _rateCard(BuildContext context, AvgPricePnlAnalysis analysis) {
+    final colors = context.coconutColors;
+    return _buildCard(
                       context,
                       title: t.avg_pnl_detail.cumulative_rate,
                       description: t.avg_pnl_detail.cumulative_rate_desc,
@@ -199,9 +260,12 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
                         axisLabel: (value) => _percent(value, digits: 1),
                         tooltipValue: _percent,
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    _buildCard(
+                    );
+  }
+
+  Widget _dailyCard(BuildContext context, AvgPricePnlAnalysis analysis) {
+    final colors = context.coconutColors;
+    return _buildCard(
                       context,
                       title: t.avg_pnl_detail.daily_pnl,
                       description: t.avg_pnl_detail.daily_pnl_desc,
@@ -214,9 +278,12 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
                         axisLabel: _axisAmount,
                         tooltipValue: _signed,
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    _buildCard(
+                    );
+  }
+
+  Widget _profitsCard(BuildContext context, AvgPricePnlAnalysis analysis) {
+    final colors = context.coconutColors;
+    return _buildCard(
                       context,
                       title: t.avg_pnl_detail.profits,
                       description: t.avg_pnl_detail.profits_desc,
@@ -237,10 +304,12 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
                         axisLabel: _axisAmount,
                         tooltipValue: _signed,
                       ),
-                    ),
-                    if (analysis.fromTrades) ...[
-                      const SizedBox(height: 12),
-                      _buildCard(
+                    );
+  }
+
+  Widget _avgTrendCard(BuildContext context, AvgPricePnlAnalysis analysis) {
+    final colors = context.coconutColors;
+    return _buildCard(
                         context,
                         title: t.avg_pnl_detail.avg_trend,
                         description: t.avg_pnl_detail.avg_trend_desc,
@@ -269,19 +338,7 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
                           axisLabel: _axisAmount,
                           tooltipValue: (value) => '${_fiat.symbol}${_number(value)}',
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      _buildTradeSummary(context, analysis),
-                    ],
-                    const SizedBox(height: 16),
-                    Text(
-                      t.avg_pnl_detail.note,
-                      style: CoconutTypography.caption_10.copyWith(color: colors.tertiaryText),
-                    ),
-                  ],
-                ),
-      ),
-    );
+                      );
   }
 
   /// 앱 기본 통화(예: 원화)로 환산한 금액. 같은 통화이거나 시세가 없으면 null.

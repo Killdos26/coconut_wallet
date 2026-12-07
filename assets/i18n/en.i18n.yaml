@@ -2200,3 +2200,15 @@ avg_pnl_detail:
   show_less: "Show less"
   unavailable: "Couldn't load price data"
   note: "Based on daily closing prices (the current price for today). With imported trades, quantity, cost and average price are computed per day from the trades; otherwise your wallet balance with the entered average price is used"
+
+fold_panel:
+  title: "Unfolded panel"
+  edit: "Edit panel"
+  selected(max): "Shown (up to ${max})"
+  available: "Charts you can add"
+  btc_group: "BTC charts"
+  pnl_group: "Average price PnL"
+  indicators: "BTC chart indicators"
+  empty: "Pick charts to show"
+  no_avg_widget: "Add the Average Price PnL widget to Home and enter an average price or trades to see it here"
+  done: "Done"

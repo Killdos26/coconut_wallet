@@ -72,6 +72,8 @@ class SharedPrefKeys {
 
   /// 지갑별 꾸미기 값(배경 등) - Map<walletId, json> JSON
   static const String kWalletAppearanceMap = "WALLET_APPEARANCE_MAP";
+  static const String kFoldPanelItems = "FOLD_PANEL_ITEMS"; // 폴드 펼침 패널 차트(쉼표 구분, 비어 있으면 기본값)
+  static const String kFoldPanelIndicators = "FOLD_PANEL_INDICATORS"; // 펼침 패널 BTC 차트 지표(쉼표 구분)
   static const String kAllFeaturesRecentIds = "ALL_FEATURES_RECENT_IDS"; // All Features 최근 사용 기능(쉼표 구분)
   static const String kAddWalletHintDismissed = "ADD_WALLET_HINT_DISMISSED"; // 홈 지갑 추가 말풍선을 닫았는지
   static const String kBalanceHistoryGestureGuideDismissed = 'BALANCE_HISTORY_GESTURE_GUIDE_DISMISSED';
@@ -136,6 +138,8 @@ class SharedPrefKeys {
     kWalletTargetSatsMap,
     kWalletAppearanceMap,
     kAllFeaturesRecentIds,
+    kFoldPanelItems,
+    kFoldPanelIndicators,
     kAddWalletHintDismissed,
     kBalanceHistoryGestureGuideDismissed,
     kAllFeaturesHintDismissed,

@@ -2206,3 +2206,15 @@ avg_pnl_detail:
   show_less: "접기"
   unavailable: "가격 데이터를 불러오지 못했어요"
   note: "일별 종가(오늘은 현재가) 기준이에요. 가져온 거래 내역이 있으면 수량·원금·평단을 거래로 날짜마다 계산하고, 없으면 지갑 잔액에 입력한 평단을 고정해서 계산해요"
+
+fold_panel:
+  title: "펼침 패널"
+  edit: "패널 편집"
+  selected(max): "표시 중 (최대 ${max}개)"
+  available: "추가할 수 있는 차트"
+  btc_group: "BTC 차트"
+  pnl_group: "평단 손익"
+  indicators: "BTC 차트 지표"
+  empty: "표시할 차트를 골라 주세요"
+  no_avg_widget: "홈에 평단 손익 위젯을 추가하고 평단이나 거래 내역을 넣으면 여기에 보여요"
+  done: "완료"
