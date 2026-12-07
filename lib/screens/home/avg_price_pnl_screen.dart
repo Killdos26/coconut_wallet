@@ -20,6 +20,9 @@ class AvgPricePnlScreen extends StatefulWidget {
   final List<int>? walletIds;
   final FiatCode fiat;
   final int avgPrice;
+
+  /// 가져온 거래 내역. 있으면 수량·원금·평단을 거래로 계산한다.
+  final List<TradeRecord>? trades;
   final HomeWidgetPeriod initialPeriod;
 
   const AvgPricePnlScreen({
@@ -28,6 +31,7 @@ class AvgPricePnlScreen extends StatefulWidget {
     required this.fiat,
     required this.avgPrice,
     required this.initialPeriod,
+    this.trades,
   });
 
   static Future<void> open(
@@ -37,6 +41,7 @@ class AvgPricePnlScreen extends StatefulWidget {
     required FiatCode fiat,
     required int avgPrice,
     required HomeWidgetPeriod period,
+    List<TradeRecord>? trades,
   }) {
     return Navigator.of(context).push(
       CupertinoPageRoute<void>(
@@ -44,7 +49,13 @@ class AvgPricePnlScreen extends StatefulWidget {
         builder:
             (_) => ChangeNotifierProvider<HomeWidgetsViewModel>.value(
               value: data,
-              child: AvgPricePnlScreen(walletIds: walletIds, fiat: fiat, avgPrice: avgPrice, initialPeriod: period),
+              child: AvgPricePnlScreen(
+                walletIds: walletIds,
+                fiat: fiat,
+                avgPrice: avgPrice,
+                trades: trades,
+                initialPeriod: period,
+              ),
             ),
       ),
     );
@@ -59,6 +70,7 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
 
   late HomeWidgetPeriod _period =
       periods.contains(widget.initialPeriod) ? widget.initialPeriod : HomeWidgetPeriod.week;
+  bool _showAllTrades = false;
 
   FiatCode get _fiat => widget.fiat;
 
@@ -96,6 +108,7 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
               prices: prices,
               avgPrice: widget.avgPrice,
               today: DateTime.now(),
+              trades: widget.trades,
             );
     return Scaffold(
       backgroundColor: colors.homeBackground,
@@ -129,15 +142,27 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
                       title: t.avg_pnl_detail.net_worth,
                       description: t.avg_pnl_detail.net_worth_desc,
                       headline: '${_fiat.symbol}${_number(analysis.totalValue)}',
+                      legend: [
+                        (t.avg_pnl_detail.line_value, colors.homeChartLine),
+                        (t.avg_pnl_detail.line_cost, colors.secondaryText),
+                      ],
                       chart: PnlLineChart(
                         key: const Key('avg-price-pnl-chart-net-worth'),
                         days: analysis.days,
                         series: [
                           PnlSeries(
-                            name: t.avg_pnl_detail.net_worth,
+                            name: t.avg_pnl_detail.line_value,
                             values: analysis.netWorth,
                             color: colors.homeChartLine,
                             fill: true,
+                            markers: analysis.buyIndexes,
+                          ),
+                          PnlSeries(
+                            name: t.avg_pnl_detail.line_cost,
+                            values: analysis.costBasis,
+                            color: colors.secondaryText,
+                            step: true,
+                            dashed: true,
                           ),
                         ],
                         axisLabel: _axisAmount,
@@ -213,6 +238,41 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
                         tooltipValue: _signed,
                       ),
                     ),
+                    if (analysis.fromTrades) ...[
+                      const SizedBox(height: 12),
+                      _buildCard(
+                        context,
+                        title: t.avg_pnl_detail.avg_trend,
+                        description: t.avg_pnl_detail.avg_trend_desc,
+                        headline: '${_fiat.symbol}${_number(analysis.currentAvg)}',
+                        legend: [
+                          (t.avg_pnl_detail.line_avg, colors.homeChartLine),
+                          (t.avg_pnl_detail.line_btc, colors.secondaryText),
+                        ],
+                        chart: PnlLineChart(
+                          key: const Key('avg-price-pnl-chart-avg'),
+                          days: analysis.days,
+                          series: [
+                            PnlSeries(
+                              name: t.avg_pnl_detail.line_avg,
+                              values: analysis.avgSeries,
+                              color: colors.homeChartLine,
+                              step: true,
+                              markers: analysis.buyIndexes,
+                            ),
+                            PnlSeries(
+                              name: t.avg_pnl_detail.line_btc,
+                              values: analysis.priceSeries,
+                              color: colors.secondaryText,
+                            ),
+                          ],
+                          axisLabel: _axisAmount,
+                          tooltipValue: (value) => '${_fiat.symbol}${_number(value)}',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildTradeSummary(context, analysis),
+                    ],
                     const SizedBox(height: 16),
                     Text(
                       t.avg_pnl_detail.note,
@@ -259,7 +319,7 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          '${t.avg_pnl_detail.avg_price} ${_fiat.symbol}${widget.avgPrice.toThousandsSeparatedString()}'
+          '${t.avg_pnl_detail.avg_price} ${_fiat.symbol}${analysis.currentAvg.round().toThousandsSeparatedString()}'
           '  ·  ${t.avg_pnl_detail.current_price} ${_fiat.symbol}${currentPrice.toThousandsSeparatedString()}',
           style: CoconutTypography.caption_10_Number.copyWith(color: colors.tertiaryText),
         ),
@@ -302,6 +362,129 @@ class _AvgPricePnlScreenState extends State<AvgPricePnlScreen> {
             ),
           ),
       ],
+    );
+  }
+
+  String _btc(double value) => value.toStringAsFixed(8);
+
+  String _tradeDate(DateTime day) =>
+      '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+
+  /// 보유 수량, 투입 원금, 실현손익과 거래 내역 목록
+  Widget _buildTradeSummary(BuildContext context, AvgPricePnlAnalysis analysis) {
+    final colors = context.coconutColors;
+    Widget stat(String title, String value, {Color? color}) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: CoconutTypography.caption_10.copyWith(color: colors.secondaryText)),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: CoconutTypography.body3_12_Number.copyWith(color: color ?? colors.primaryText),
+            ),
+          ),
+        ],
+      ),
+    );
+    final rows = _showAllTrades ? analysis.tradeRows : analysis.tradeRows.take(5).toList();
+    return DecoratedBox(
+      key: const Key('avg-price-pnl-trade-summary'),
+      decoration: BoxDecoration(color: colors.homeSurface, borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              t.avg_pnl_detail.summary_title,
+              style: CoconutTypography.body2_14_Bold.copyWith(color: colors.primaryText),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              t.avg_pnl_detail.trade_count(buys: analysis.buyCount, sells: analysis.sellCount),
+              style: CoconutTypography.caption_10.copyWith(color: colors.tertiaryText),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                stat(t.avg_pnl_detail.holdings, '${_btc(analysis.currentHoldings)} BTC'),
+                stat(t.avg_pnl_detail.invested, '${_fiat.symbol}${_number(analysis.currentCost)}'),
+                stat(
+                  t.avg_pnl_detail.realized_pnl,
+                  _signed(analysis.realizedPnl),
+                  color: homePriceColorOf(context, analysis.realizedPnl, neutral: colors.primaryText),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              t.avg_pnl_detail.trade_list,
+              style: CoconutTypography.body3_12_Bold.copyWith(color: colors.secondaryText),
+            ),
+            const SizedBox(height: 6),
+            for (final row in rows)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 78,
+                      child: Text(
+                        _tradeDate(row.day),
+                        style: CoconutTypography.caption_10_Number.copyWith(color: colors.tertiaryText),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 34,
+                      child: Text(
+                        row.isBuy ? t.avg_pnl_detail.trade_buy : t.avg_pnl_detail.trade_sell,
+                        style: CoconutTypography.caption_10.copyWith(
+                          color: row.isBuy ? colors.priceUpText : colors.priceDownText,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${_btc(row.qty)} @ ${_fiat.symbol}${_number(row.price)}',
+                          maxLines: 1,
+                          style: CoconutTypography.caption_10_Number.copyWith(color: colors.primaryText),
+                        ),
+                      ),
+                    ),
+                    if (row.avgAfter != null)
+                      Text(
+                        '${t.avg_pnl_detail.trade_avg_after} ${_fiat.symbol}${_number(row.avgAfter!)}',
+                        style: CoconutTypography.caption_10_Number.copyWith(color: colors.tertiaryText),
+                      ),
+                  ],
+                ),
+              ),
+            if (analysis.tradeRows.length > 5)
+              GestureDetector(
+                key: const Key('avg-price-pnl-trades-toggle'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _showAllTrades = !_showAllTrades),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Center(
+                    child: Text(
+                      _showAllTrades ? t.avg_pnl_detail.show_less : t.avg_pnl_detail.show_all,
+                      style: CoconutTypography.body3_12_Bold.copyWith(color: colors.secondaryText),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 

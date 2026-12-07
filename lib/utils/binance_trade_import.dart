@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io' show ZLibCodec;
 import 'dart:typed_data';
 
+import 'package:coconut_wallet/model/home/home_widget_settings.dart' show TradeRecord;
+
 /// 바이낸스 거래내역 파일을 읽지 못했을 때. [message]는 사용자에게 보여 줄 수 있는 문장이 아니라 원인 구분용이다.
 enum BinanceTradeImportError { unsupportedFile, missingColumns, noBtcBuys }
 
@@ -30,6 +32,9 @@ class BinanceTradeImportResult {
   /// 견적 자산. 여러 개면 '/'로 잇는다. (예: USDT, USDT/USDC)
   final String quoteAsset;
 
+  /// 거래 내역(오래된 것부터). 차트가 날짜별 수량·원금·평단을 다시 계산하는 데 쓴다.
+  final List<TradeRecord> trades;
+
   const BinanceTradeImportResult({
     required this.avgPrice,
     required this.quantity,
@@ -37,6 +42,7 @@ class BinanceTradeImportResult {
     required this.buyCount,
     required this.sellCount,
     required this.quoteAsset,
+    this.trades = const [],
   });
 }
 
@@ -120,6 +126,7 @@ class BinanceTradeImport {
     var buyCount = 0;
     var sellCount = 0;
     final quotes = <String>{};
+    final records = <TradeRecord>[];
     for (final trade in trades) {
       quotes.add(trade.quote);
       if (trade.isBuy) {
@@ -139,6 +146,24 @@ class BinanceTradeImport {
           cost = 0;
         }
       }
+      final day = _dayKey(trade.time);
+      if (day != null) {
+        records.add(
+          trade.isBuy
+              ? TradeRecord(
+                day: day,
+                isBuy: true,
+                qty: trade.executed - (trade.feeAsset == 'BTC' ? trade.feeValue : 0),
+                amount: trade.amount + (trade.feeAsset == trade.quote ? trade.feeValue : 0),
+              )
+              : TradeRecord(
+                day: day,
+                isBuy: false,
+                qty: trade.executed + (trade.feeAsset == 'BTC' ? trade.feeValue : 0),
+                amount: trade.amount,
+              ),
+        );
+      }
     }
 
     if (buyCount == 0 || quantity <= 0) {
@@ -151,7 +176,15 @@ class BinanceTradeImport {
       buyCount: buyCount,
       sellCount: sellCount,
       quoteAsset: (quotes.toList()..sort()).join('/'),
+      trades: records,
     );
+  }
+
+  /// '2026-12-05 08:08:58' → 20261205
+  static int? _dayKey(String time) {
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(time.trim());
+    if (match == null) return null;
+    return int.parse(match.group(1)!) * 10000 + int.parse(match.group(2)!) * 100 + int.parse(match.group(3)!);
   }
 
   /// '0.30174BTC' → (0.30174, 'BTC')

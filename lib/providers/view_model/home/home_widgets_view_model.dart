@@ -4,12 +4,14 @@ import 'package:coconut_wallet/enums/fiat_enums.dart';
 import 'package:coconut_wallet/enums/transaction_enums.dart';
 import 'package:coconut_wallet/enums/wallet_enums.dart';
 import 'package:coconut_wallet/model/home/home_widget_data.dart';
+import 'package:coconut_wallet/model/home/home_widget_settings.dart' show TradeRecord;
 import 'package:coconut_wallet/model/wallet/transaction_record.dart';
 import 'package:coconut_wallet/model/wallet/wallet_item_base.dart';
 import 'package:coconut_wallet/providers/preferences/preference_provider.dart';
 import 'package:coconut_wallet/providers/price_provider.dart';
 import 'package:coconut_wallet/providers/wallet_provider.dart';
 import 'package:coconut_wallet/services/historical_bitcoin_price_service.dart';
+import 'package:coconut_wallet/services/home/avg_price_pnl_analysis.dart';
 import 'package:coconut_wallet/services/home/home_widget_math.dart';
 import 'package:coconut_wallet/utils/fiat_util.dart';
 import 'package:coconut_wallet/utils/transaction_util.dart';
@@ -194,12 +196,33 @@ class HomeWidgetsViewModel extends ChangeNotifier {
     required FiatCode fiat,
     required int? avgPrice,
     required int days,
+    List<TradeRecord>? trades,
   }) {
     final price = priceOf(fiat);
     if (price == null || avgPrice == null || avgPrice <= 0) return null;
     final sats = totalBalance(walletIds);
     final btc = sats / 100000000;
     final prices = dailyPrices(fiat, days: days) ?? [price];
+    if (trades != null && trades.isNotEmpty && prices.length >= 2) {
+      // 거래 내역이 있으면 날짜별 수량·평단으로 계산한다. (상세 화면과 같은 값)
+      final analysis = AvgPricePnlAnalysis.compute(
+        balancesSats: List.filled(prices.length, sats),
+        prices: prices,
+        avgPrice: avgPrice,
+        today: now,
+        trades: trades,
+      );
+      if (analysis != null) {
+        return HomeAvgPricePnl(
+          balance: sats,
+          avgPrice: analysis.currentAvg.round(),
+          price: price,
+          pnl: analysis.cumulativePnl,
+          rate: analysis.cumulativeRate,
+          series: analysis.profit,
+        );
+      }
+    }
     return HomeAvgPricePnl(
       balance: sats,
       avgPrice: avgPrice,

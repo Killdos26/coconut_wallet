@@ -165,6 +165,7 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
       if (bytes == null) throw const BinanceTradeImportException(BinanceTradeImportError.unsupportedFile);
       final result = BinanceTradeImport.parseFile(bytes);
       _avgPriceController.text = result.avgPrice.round().toThousandsSeparatedString();
+      _viewModel.setTrades(result.trades);
       message = t.home_edit.avg_price_import_result(
         count: result.buyCount,
         btc: result.quantity.toStringAsFixed(8),

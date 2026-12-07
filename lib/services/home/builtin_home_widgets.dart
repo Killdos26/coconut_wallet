@@ -231,6 +231,7 @@ List<HomeItemDefinition> builtinHomeWidgets() => [
         walletIds: settings.walletIds,
         fiat: _fiatOf(viewModel, settings),
         avgPrice: avgPrice,
+        trades: settings.trades,
         period: settings.period ?? HomeWidgetPeriod.week,
       );
     },
@@ -258,6 +259,7 @@ List<HomeItemDefinition> builtinHomeWidgets() => [
         fiat: fiat,
         avgPrice: settings.avgPrice,
         days: settings.days,
+        trades: settings.trades,
       );
       final sign = pnl == null ? 0 : pnl.pnl.round().sign;
       return AvgPricePnlView(

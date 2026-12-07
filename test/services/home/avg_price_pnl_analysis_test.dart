@@ -1,3 +1,4 @@
+import 'package:coconut_wallet/model/home/home_widget_settings.dart';
 import 'package:coconut_wallet/services/home/avg_price_pnl_analysis.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,5 +41,58 @@ void main() {
       AvgPricePnlAnalysis.compute(balancesSats: [1, 1], prices: [1, 1], avgPrice: 0, today: DateTime(2026, 12, 7)),
       isNull,
     );
+  });
+
+  group('거래 내역 기준', () {
+    // 12-05: 1 BTC를 50,000에 매수 / 12-07: 1 BTC를 60,000에 매수
+    const trades = [
+      TradeRecord(day: 20261205, isBuy: true, qty: 1, amount: 50000),
+      TradeRecord(day: 20261207, isBuy: true, qty: 1, amount: 60000),
+    ];
+
+    test('날짜별 수량, 원금, 평단으로 손익을 계산한다', () {
+      final result =
+          AvgPricePnlAnalysis.compute(
+            balancesSats: [0, 0, 0],
+            prices: [50000, 60000, 55000],
+            avgPrice: 55000,
+            today: DateTime(2026, 12, 7, 15),
+            trades: trades,
+          )!;
+      expect(result.fromTrades, isTrue);
+      expect(result.holdings, [1, 1, 2]);
+      expect(result.costBasis, [50000, 50000, 110000]);
+      expect(result.avgSeries, [50000, 50000, 55000]);
+      expect(result.netWorth, [50000, 60000, 110000]);
+      expect(result.profit, [0, 10000, 0]);
+      expect(result.pnlRate[1], closeTo(0.2, 1e-12));
+      expect(result.pnlRate[2], closeTo(0, 1e-12));
+      expect(result.buyIndexes, [0, 2]);
+      expect(result.daily, [0, 10000, -5000]);
+      expect(result.buyCount, 2);
+      expect(result.tradeRows.first.day, DateTime(2026, 12, 7));
+      expect(result.tradeRows.first.avgAfter, closeTo(55000, 1e-9));
+      expect(result.cumulativePnl, 0);
+    });
+
+    test('기간 시작 전의 거래도 시작 상태에 반영하고, 매도는 실현손익으로 센다', () {
+      final result =
+          AvgPricePnlAnalysis.compute(
+            balancesSats: [0, 0],
+            prices: [60000, 70000],
+            avgPrice: 1,
+            today: DateTime(2026, 12, 7),
+            trades: const [
+              TradeRecord(day: 20261101, isBuy: true, qty: 1, amount: 50000),
+              TradeRecord(day: 20261207, isBuy: false, qty: 0.5, amount: 35000),
+            ],
+          )!;
+      expect(result.holdings, [1, 0.5]);
+      expect(result.costBasis, [50000, 25000]);
+      expect(result.avgSeries, [50000, 50000]);
+      expect(result.realizedPnl, closeTo(10000, 1e-9));
+      expect(result.sellCount, 1);
+      expect(result.buyIndexes, isEmpty);
+    });
   });
 }

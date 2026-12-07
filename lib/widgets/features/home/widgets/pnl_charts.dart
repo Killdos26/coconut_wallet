@@ -14,7 +14,24 @@ class PnlSeries {
   /// 0(없으면 맨 아래) 기준선까지 옅게 채운다.
   final bool fill;
 
-  const PnlSeries({required this.name, required this.values, required this.color, this.fill = false});
+  /// 값이 바뀌는 날에만 꺾이는 계단형. 원금처럼 사고팔 때만 변하는 값에 쓴다.
+  final bool step;
+
+  /// 점선으로 그린다.
+  final bool dashed;
+
+  /// 점을 찍을 날의 인덱스(예: 매수한 날)
+  final List<int> markers;
+
+  const PnlSeries({
+    required this.name,
+    required this.values,
+    required this.color,
+    this.fill = false,
+    this.step = false,
+    this.dashed = false,
+    this.markers = const [],
+  });
 }
 
 String _dateLabel(DateTime day) => '${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
@@ -341,7 +358,17 @@ class _PnlChartPainter extends CustomPainter {
   void _paintLines(Canvas canvas) {
     for (final line in series) {
       final points = [for (var i = 0; i < line.values.length; i++) Offset(geometry.x(i), geometry.y(line.values[i]))];
-      final path = smoothPath(points);
+      final Path path;
+      if (line.step) {
+        path = Path()..moveTo(points.first.dx, points.first.dy);
+        for (var i = 1; i < points.length; i++) {
+          path
+            ..lineTo(points[i].dx, points[i - 1].dy)
+            ..lineTo(points[i].dx, points[i].dy);
+        }
+      } else {
+        path = smoothPath(points);
+      }
       if (line.fill) {
         final area =
             Path.from(path)
@@ -355,15 +382,31 @@ class _PnlChartPainter extends CustomPainter {
             ..color = line.color.withValues(alpha: 0.14),
         );
       }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = line.color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeCap = StrokeCap.round,
-      );
+      final stroke =
+          Paint()
+            ..color = line.color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..strokeCap = StrokeCap.round;
+      canvas.drawPath(line.dashed ? _dashed(path, 6, 4) : path, stroke);
+      for (final index in line.markers) {
+        if (index < 0 || index >= points.length) continue;
+        canvas.drawCircle(points[index], 4.5, Paint()..color = zeroColor.withValues(alpha: 1));
+        canvas.drawCircle(points[index], 3, Paint()..color = line.color);
+      }
     }
+  }
+
+  static Path _dashed(Path source, double dash, double gap) {
+    final result = Path();
+    for (final metric in source.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        result.addPath(metric.extractPath(distance, math.min(distance + dash, metric.length)), Offset.zero);
+        distance += dash + gap;
+      }
+    }
+    return result;
   }
 
   void _paintBars(Canvas canvas) {

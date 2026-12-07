@@ -23,6 +23,14 @@ void main() {
     expect(result.costBasis, closeTo(55000, 1e-9));
     expect(result.avgPrice, closeTo(55000 / 0.9995, 1e-6));
     expect(result.quoteAsset, 'USDT');
+    // 오래된 거래부터: 수수료를 뺀 수량과 낸 금액
+    expect(result.trades.length, 2);
+    expect(result.trades.first.day, 20261203);
+    expect(result.trades.first.isBuy, isTrue);
+    expect(result.trades.first.qty, closeTo(0.4995, 1e-12));
+    expect(result.trades.first.amount, closeTo(25000, 1e-9));
+    expect(result.trades.last.day, 20261205);
+    expect(result.trades.last.qty, closeTo(0.5, 1e-12));
   });
 
   test('매도하면 이동평균 원가로 줄인다', () {

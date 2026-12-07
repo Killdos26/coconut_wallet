@@ -24,6 +24,30 @@ enum HomeWidgetPeriod {
 /// [single]은 하나만, [multiple]은 [HomeWidgetSettingsSpec.maxCurrencies]개까지 고른다.
 enum HomeWidgetCurrencyMode { none, single, multiple }
 
+/// 가져온 거래 한 건(BTC 현물). 하루 안의 순서는 목록 순서가 곧 체결 순서다.
+/// 매수: [qty]는 수수료를 뺀 받은 수량, [amount]는 낸 금액(견적 자산 수수료 포함).
+/// 매도: [qty]는 판 수량(BTC 수수료 포함), [amount]는 받은 금액.
+class TradeRecord {
+  /// yyyymmdd
+  final int day;
+  final bool isBuy;
+  final double qty;
+  final double amount;
+
+  const TradeRecord({required this.day, required this.isBuy, required this.qty, required this.amount});
+
+  static int dayKeyOf(DateTime date) => date.year * 10000 + date.month * 100 + date.day;
+
+  static DateTime dateOf(int day) => DateTime(day ~/ 10000, (day ~/ 100) % 100, day % 100);
+
+  @override
+  bool operator ==(Object other) =>
+      other is TradeRecord && other.day == day && other.isBuy == isBuy && other.qty == qty && other.amount == amount;
+
+  @override
+  int get hashCode => Object.hash(day, isBuy, qty, amount);
+}
+
 /// 위젯 정의가 지원하는 설정 항목
 class HomeWidgetSettingsSpec {
   final bool wallets;
@@ -71,6 +95,7 @@ class HomeWidgetSettings {
   static const _fiatsKey = 'fiats';
   static const _periodKey = 'period';
   static const _avgPriceKey = 'avgPrice';
+  static const _tradesKey = 'trades';
 
   /// null이면 전체 지갑
   final List<int>? walletIds;
@@ -80,17 +105,21 @@ class HomeWidgetSettings {
   /// 매수 평단가. [fiats]의 첫 통화 기준이고 null이면 아직 입력하지 않은 것.
   final int? avgPrice;
 
+  /// 가져온 거래 내역(오래된 것부터). 있으면 수량·원금·평단을 거래로 계산하고, 없으면 [avgPrice]로 고정한다.
+  final List<TradeRecord>? trades;
+
   /// 고른 위젯 크기
   /// 설정값이 아니라 [HomeItem.span]으로 저장하므로 [toConfiguration]에는 넣지 않는다.
   final HomeSpan? span;
 
-  const HomeWidgetSettings({this.walletIds, this.fiats, this.period, this.avgPrice, this.span});
+  const HomeWidgetSettings({this.walletIds, this.fiats, this.period, this.avgPrice, this.trades, this.span});
 
   factory HomeWidgetSettings.fromConfiguration(Map<String, Object?> configuration) {
     final walletIds = configuration[_walletIdsKey];
     final fiats = configuration[_fiatsKey];
     final period = configuration[_periodKey];
     final avgPrice = configuration[_avgPriceKey];
+    final trades = configuration[_tradesKey];
     final parsedFiats =
         fiats is List
             ? fiats.map((code) => FiatCode.values.firstWhereOrNull((fiat) => fiat.code == code)).nonNulls.toList()
@@ -100,7 +129,24 @@ class HomeWidgetSettings {
       fiats: parsedFiats == null || parsedFiats.isEmpty ? null : parsedFiats,
       period: HomeWidgetPeriod.values.firstWhereOrNull((value) => value.name == period),
       avgPrice: avgPrice is int && avgPrice > 0 ? avgPrice : null,
+      trades: _parseTrades(trades),
     );
+  }
+
+  static List<TradeRecord>? _parseTrades(Object? value) {
+    if (value is! List) return null;
+    final trades = <TradeRecord>[];
+    for (final entry in value) {
+      if (entry is! List || entry.length != 4) continue;
+      final day = entry[0];
+      final side = entry[1];
+      final qty = entry[2];
+      final amount = entry[3];
+      if (day is int && side is int && qty is num && amount is num && qty > 0 && amount >= 0) {
+        trades.add(TradeRecord(day: day, isBuy: side == 1, qty: qty.toDouble(), amount: amount.toDouble()));
+      }
+    }
+    return trades.isEmpty ? null : trades;
   }
 
   Map<String, Object?> toConfiguration() => {
@@ -108,6 +154,10 @@ class HomeWidgetSettings {
     if (fiats != null) _fiatsKey: [for (final fiat in fiats!) fiat.code],
     if (period != null) _periodKey: period!.name,
     if (avgPrice != null) _avgPriceKey: avgPrice,
+    if (avgPrice != null && trades != null)
+      _tradesKey: [
+        for (final trade in trades!) [trade.day, trade.isBuy ? 1 : 0, trade.qty, trade.amount],
+      ],
   };
 
   int get days => (period ?? HomeWidgetPeriod.week).days;
@@ -119,9 +169,16 @@ class HomeWidgetSettings {
       const ListEquality<FiatCode>().equals(other.fiats, fiats) &&
       other.period == period &&
       other.avgPrice == avgPrice &&
+      const ListEquality<TradeRecord>().equals(other.trades, trades) &&
       other.span == span;
 
   @override
-  int get hashCode =>
-      Object.hash(Object.hashAll(walletIds ?? const []), Object.hashAll(fiats ?? const []), period, avgPrice, span);
+  int get hashCode => Object.hash(
+    Object.hashAll(walletIds ?? const []),
+    Object.hashAll(fiats ?? const []),
+    period,
+    avgPrice,
+    Object.hashAll(trades ?? const []),
+    span,
+  );
 }

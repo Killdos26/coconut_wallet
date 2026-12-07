@@ -23,6 +23,7 @@ class WidgetConfigureViewModel extends ChangeNotifier {
   HomeWidgetPeriod _period = HomeWidgetPeriod.week;
   HomeSpan? _span;
   int? _avgPrice;
+  List<TradeRecord>? _trades;
 
   late final bool _wasFakeBalanceActive = _preferenceProvider.isFakeBalanceActive;
   late final int? _savedFakeBalance = _preferenceProvider.fakeBalanceTotalAmount;
@@ -60,6 +61,7 @@ class WidgetConfigureViewModel extends ChangeNotifier {
     };
     _span = spec.sizes.isEmpty ? null : (spec.sizes.contains(initialSpan) ? initialSpan : spec.sizes.first);
     _avgPrice = initial?.avgPrice;
+    _trades = initial?.trades;
     final savedPeriod = initial?.period;
     _period = savedPeriod != null && spec.periods.contains(savedPeriod) ? savedPeriod : spec.periods.first;
   }
@@ -76,9 +78,20 @@ class WidgetConfigureViewModel extends ChangeNotifier {
 
   /// 0이나 빈 값은 입력 없음으로 본다.
   void setAvgPrice(int? price) {
-    _avgPrice = price == null || price <= 0 ? null : price;
+    final next = price == null || price <= 0 ? null : price;
+    // 직접 고친 평단은 거래 내역과 맞지 않으므로 거래 내역을 버리고 그 숫자로 고정한다.
+    if (next != _avgPrice) _trades = null;
+    _avgPrice = next;
     notifyListeners();
   }
+
+  /// 거래 내역을 가져온 결과를 넣는다. 평단 입력란이 먼저 채워진 뒤에 불러야 한다.
+  void setTrades(List<TradeRecord>? trades) {
+    _trades = trades == null || trades.isEmpty ? null : trades;
+    notifyListeners();
+  }
+
+  bool get hasTrades => _trades != null;
 
   void selectSpan(HomeSpan span) {
     _span = span;
@@ -173,6 +186,7 @@ class WidgetConfigureViewModel extends ChangeNotifier {
     fiats: spec.currencies == HomeWidgetCurrencyMode.none ? null : _fiats,
     period: spec.period ? _period : null,
     avgPrice: spec.avgPrice ? _avgPrice : null,
+    trades: spec.avgPrice ? _trades : null,
     span: _span,
   );
 
