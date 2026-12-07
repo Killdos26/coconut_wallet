@@ -42,9 +42,11 @@ class BtcCandleView extends StatefulWidget {
 class _BtcCandleViewState extends State<BtcCandleView> with WidgetsBindingObserver {
   /// 위젯이 다시 만들어져도 깜빡이지 않도록 시간봉별로 마지막으로 받은 캔들을 둔다.
   static final Map<ChartInterval, List<Kline>> _cache = {};
+  static double? _lastChange24h;
 
   late final KlineService _service = widget.service ?? KlineService();
   List<Kline>? _candles;
+  double? _change24h;
   bool _failed = false;
   Timer? _timer;
   KlineStream? _stream;
@@ -56,6 +58,7 @@ class _BtcCandleViewState extends State<BtcCandleView> with WidgetsBindingObserv
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _candles = _cache[widget.interval];
+    _change24h = _lastChange24h;
     _load();
     // 실시간 연결이 끊긴 동안을 메우는 안전망이라 주기를 느리게 둔다.
     _timer = Timer.periodic(const Duration(seconds: 60), (_) => _load());
@@ -64,7 +67,13 @@ class _BtcCandleViewState extends State<BtcCandleView> with WidgetsBindingObserv
 
   void _openStream() {
     _stream?.stop();
-    _stream = KlineStream(interval: widget.interval, onCandle: _onLive)..start();
+    _stream = KlineStream(interval: widget.interval, onCandle: _onLive, onChange24h: _onChange)..start();
+  }
+
+  void _onChange(double percent) {
+    if (_disposed) return;
+    _change24h = percent;
+    _lastChange24h = percent;
   }
 
   void _onLive(Kline live) {
@@ -107,7 +116,12 @@ class _BtcCandleViewState extends State<BtcCandleView> with WidgetsBindingObserv
   Future<void> _load() async {
     final interval = widget.interval;
     try {
+      final change = await _service.fetchChange24h().then<double?>((v) => v).catchError((_) => null);
       final candles = await _service.fetch(interval);
+      if (change != null) {
+        _change24h = change;
+        _lastChange24h = change;
+      }
       _cache[interval] = candles;
       if (_disposed || interval != widget.interval) return;
       setState(() {
@@ -158,8 +172,9 @@ class _BtcCandleViewState extends State<BtcCandleView> with WidgetsBindingObserv
   Widget _header(BuildContext context, List<Kline>? candles) {
     final colors = context.coconutColors;
     final last = candles == null || candles.isEmpty ? null : candles.last;
-    final first = candles == null || candles.length < 2 ? null : candles[candles.length - math.min(candles.length, widget.wide ? 60 : 36)];
-    final rate = last == null || first == null || first.open <= 0 ? null : last.close / first.open - 1;
+    // 바이낸스 24시간 변동률(움직이는 24시간 구간 기준). 시간봉과 상관없이 같다.
+    final percent = _change24h;
+    final rate = percent == null ? null : percent / 100;
     final tone = rate == null ? colors.primaryText : homePriceColorOf(context, rate, neutral: colors.primaryText);
     final legend = <(String, Color)>[
       if (widget.indicators.contains(ChartIndicator.ma)) ('EMA', _emaColors[0]),
@@ -189,7 +204,7 @@ class _BtcCandleViewState extends State<BtcCandleView> with WidgetsBindingObserv
         if (rate != null) ...[
           const SizedBox(width: 6),
           Text(
-            '${rate >= 0 ? '+' : '-'}${(rate.abs() * 100).toStringAsFixed(2)}%',
+            '24h ${rate >= 0 ? '+' : '-'}${(rate.abs() * 100).toStringAsFixed(2)}%',
             style: CoconutTypography.caption_10_Number.copyWith(color: tone),
           ),
         ],

@@ -6,10 +6,11 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 /// 바이낸스 웹소켓으로 진행 중인 캔들을 실시간으로 받는다. 끊기면 잠시 뒤 다시 연결한다.
 class KlineStream {
-  static const _hosts = ['wss://data-stream.binance.vision/ws', 'wss://stream.binance.com:9443/ws'];
+  static const _hosts = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 
   final ChartInterval interval;
   final void Function(Kline candle) onCandle;
+  final void Function(double percent)? onChange24h;
   final String symbol;
 
   WebSocketChannel? _channel;
@@ -19,7 +20,7 @@ class KlineStream {
   int _failures = 0;
   bool _closed = true;
 
-  KlineStream({required this.interval, required this.onCandle, this.symbol = 'btcusdt'});
+  KlineStream({required this.interval, required this.onCandle, this.onChange24h, this.symbol = 'btcusdt'});
 
   bool get isOpen => !_closed;
 
@@ -31,7 +32,8 @@ class KlineStream {
 
   void _connect() {
     if (_closed) return;
-    final url = '${_hosts[_hostIndex % _hosts.length]}/$symbol@kline_${interval.code}';
+    // 캔들과 24시간 티커를 한 연결로 함께 받는다.
+    final url = '${_hosts[_hostIndex % _hosts.length]}/stream?streams=$symbol@kline_${interval.code}/$symbol@ticker';
     try {
       final channel = WebSocketChannel.connect(Uri.parse(url));
       _channel = channel;
@@ -39,8 +41,12 @@ class KlineStream {
         (data) {
           _failures = 0;
           try {
-            final candle = Kline.fromStream(jsonDecode(data as String));
+            final decoded = jsonDecode(data as String);
+            final payload = decoded is Map ? decoded['data'] : null;
+            final candle = Kline.fromStream(payload);
             if (candle != null) onCandle(candle);
+            final percent = change24hFromStream(payload);
+            if (percent != null) onChange24h?.call(percent);
           } catch (_) {}
         },
         onError: (_) => _reconnect(),

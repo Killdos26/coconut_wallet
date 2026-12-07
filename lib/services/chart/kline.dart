@@ -43,6 +43,12 @@ class Kline {
   }
 }
 
+/// 웹소켓 24시간 티커 메시지(`{"e":"24hrTicker","P":"-1.23"}`)의 24시간 변동률(%). 형식이 다르면 null.
+double? change24hFromStream(Object? message) {
+  if (message is! Map || message['e'] != '24hrTicker') return null;
+  return double.tryParse('${message['P']}');
+}
+
 /// 실시간으로 들어온 캔들 [live]를 [candles]에 합친다. 진행 중인 캔들이면 마지막 것을 바꾸고,
 /// 새 캔들이면 뒤에 붙이고, 이미 지난 캔들이면 무시한다. 원본은 바꾸지 않는다.
 List<Kline> mergeLiveKline(List<Kline> candles, Kline live) {

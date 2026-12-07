@@ -4,6 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 Kline _k(int t, double close) => Kline(time: t, open: 1, high: 2, low: 0.5, close: close, volume: 1);
 
 void main() {
+  test('24시간 티커 메시지에서 변동률을 읽는다', () {
+    expect(change24hFromStream({'e': '24hrTicker', 'P': '-1.234'}), -1.234);
+    expect(change24hFromStream({'e': 'kline', 'P': '1'}), isNull);
+    expect(change24hFromStream(null), isNull);
+  });
+
   test('웹소켓 메시지를 캔들로 바꾼다', () {
     final candle = Kline.fromStream({
       'e': 'kline',

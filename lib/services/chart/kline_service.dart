@@ -31,4 +31,23 @@ class KlineService {
     }
     throw lastError ?? StateError('kline fetch failed');
   }
+
+  /// 바이낸스 24시간 변동률(%). 지금 시각부터 24시간 전까지 움직이는 구간 기준이다.
+  Future<double> fetchChange24h({String symbol = 'BTCUSDT'}) async {
+    Object? lastError;
+    for (final host in _hosts) {
+      try {
+        final response = await _dio.get<Map<String, dynamic>>(
+          '$host/api/v3/ticker/24hr',
+          queryParameters: {'symbol': symbol},
+        );
+        final percent = double.tryParse('${response.data?['priceChangePercent']}');
+        if (percent == null) throw const FormatException('no priceChangePercent');
+        return percent;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError ?? StateError('ticker fetch failed');
+  }
 }
