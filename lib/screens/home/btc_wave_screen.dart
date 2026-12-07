@@ -18,9 +18,9 @@ class BtcWaveScreen extends StatefulWidget {
   /// 웹뷰 안의 저장소(localStorage)가 앱을 다시 열어도 유지되도록 고정한 가상 주소
   static const baseUrl = 'https://btcwave.local/';
 
-  /// 화면에서 숨길 카드: 초단기 타이밍, 포지션·일지, 시장 구조, 파동 후보·패턴·지표 해석
+  /// 화면에서 숨길 카드: 백테스트, 신호 연구실, 초단기 타이밍 백테스트. 나머지는 모두 보여 준다.
   static const hideStyle =
-      '<style id="kd-hide">#timingCard,#posCard,#strCard,.grid{display:none !important}</style>';
+      '<style id="kd-hide">#btCard,#labCard,#tbtCard{display:none !important}</style>';
 
   const BtcWaveScreen({super.key});
 
