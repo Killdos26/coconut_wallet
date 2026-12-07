@@ -13,6 +13,7 @@ import 'package:coconut_wallet/providers/view_model/home/widget_configure_view_m
 import 'package:coconut_wallet/repository/shared_preference/shared_prefs_repository.dart';
 import 'package:coconut_wallet/ui/coconut/coconut_text_field.dart';
 import 'package:coconut_wallet/utils/balance_format_util.dart';
+import 'package:coconut_wallet/services/chart/kline.dart';
 import 'package:coconut_wallet/services/home/trade_ledger.dart';
 import 'package:coconut_wallet/utils/binance_trade_import.dart';
 import 'package:coconut_wallet/utils/numeric_input_formatters.dart';
@@ -331,6 +332,7 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
               if (spec.currencies != HomeWidgetCurrencyMode.none) ..._buildCurrencies(viewModel),
               if (spec.period) ..._buildPeriods(viewModel),
               if (spec.goals) ..._buildGoals(viewModel),
+              if (spec.chart) ..._buildChartOptions(viewModel),
               if (spec.avgPrice) ..._buildAvgPrice(viewModel),
               if (spec.fakeBalance) ..._buildFakeBalance(viewModel),
             ],
@@ -428,6 +430,31 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
         checked: viewModel.period == period,
         showDivider: index < viewModel.spec.periods.length - 1,
         onTap: () => viewModel.selectPeriod(period),
+      ),
+  ];
+
+  List<Widget> _buildChartOptions(WidgetConfigureViewModel viewModel) => [
+    HomeConfigureSectionTitle(t.home_edit.chart_interval),
+    for (final (index, interval) in ChartInterval.values.indexed)
+      HomeConfigureCheckRow(
+        key: ValueKey('widget-configure-chart-interval-${interval.code}'),
+        label: t.home_edit.chart_interval_label(code: interval.code),
+        checked: viewModel.chartInterval == interval,
+        showDivider: index < ChartInterval.values.length - 1,
+        onTap: () => viewModel.selectChartInterval(interval),
+      ),
+    HomeConfigureSectionTitle(t.home_edit.chart_indicators),
+    for (final (index, indicator) in ChartIndicator.values.indexed)
+      HomeConfigureCheckRow(
+        key: ValueKey('widget-configure-chart-indicator-${indicator.code}'),
+        label: switch (indicator) {
+          ChartIndicator.ma => t.home_edit.chart_indicator_ma,
+          ChartIndicator.ichimoku => t.home_edit.chart_indicator_ichimoku,
+          ChartIndicator.bollinger => t.home_edit.chart_indicator_bollinger,
+        },
+        checked: viewModel.isChartIndicatorOn(indicator),
+        showDivider: index < ChartIndicator.values.length - 1,
+        onTap: () => viewModel.toggleChartIndicator(indicator),
       ),
   ];
 

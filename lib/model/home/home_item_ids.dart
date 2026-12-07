@@ -8,6 +8,7 @@ class HomeItemIds {
 
   /// 평단가 대비 평가손익. 2×2 / 4×2 중 고를 수 있다
   static const avgPricePnl = 'avg_price_pnl';
+  static const btcChart = 'btc_chart';
 
   static const bitcoinBalanceByFiat = 'bitcoin_balance_by_fiat_2x2';
   static const fiatPriceTrend = 'fiat_price_trend_2x2';

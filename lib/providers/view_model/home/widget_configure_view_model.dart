@@ -4,6 +4,7 @@ import 'package:coconut_wallet/model/home/home_item.dart';
 import 'package:coconut_wallet/model/home/home_widget_settings.dart';
 import 'package:coconut_wallet/model/wallet/wallet_item_base.dart';
 import 'package:coconut_wallet/providers/preferences/preference_provider.dart';
+import 'package:coconut_wallet/services/chart/kline.dart';
 import 'package:coconut_wallet/services/home/builtin_home_widgets.dart';
 import 'package:flutter/foundation.dart';
 
@@ -26,6 +27,8 @@ class WidgetConfigureViewModel extends ChangeNotifier {
   HomeSpan? _span;
   int? _avgPrice;
   List<TradeRecord>? _trades;
+  ChartInterval _chartInterval = ChartInterval.defaultInterval;
+  Set<ChartIndicator> _chartIndicators = {};
 
   late final bool _wasFakeBalanceActive = _preferenceProvider.isFakeBalanceActive;
   late final int? _savedFakeBalance = _preferenceProvider.fakeBalanceTotalAmount;
@@ -64,6 +67,8 @@ class WidgetConfigureViewModel extends ChangeNotifier {
     _span = spec.sizes.isEmpty ? null : (spec.sizes.contains(initialSpan) ? initialSpan : spec.sizes.first);
     _avgPrice = initial?.avgPrice;
     _trades = initial?.trades;
+    _chartInterval = initial?.interval ?? ChartInterval.defaultInterval;
+    _chartIndicators = {...?initial?.chartIndicators};
     final savedPeriod = initial?.period;
     _period = savedPeriod != null && spec.periods.contains(savedPeriod) ? savedPeriod : spec.periods.first;
   }
@@ -138,6 +143,19 @@ class WidgetConfigureViewModel extends ChangeNotifier {
   bool canSelectFiat(FiatCode fiat) =>
       spec.currencies != HomeWidgetCurrencyMode.multiple || _fiats.contains(fiat) || _fiats.length < spec.maxCurrencies;
 
+  ChartInterval get chartInterval => _chartInterval;
+  bool isChartIndicatorOn(ChartIndicator indicator) => _chartIndicators.contains(indicator);
+
+  void selectChartInterval(ChartInterval interval) {
+    _chartInterval = interval;
+    notifyListeners();
+  }
+
+  void toggleChartIndicator(ChartIndicator indicator) {
+    if (!_chartIndicators.remove(indicator)) _chartIndicators.add(indicator);
+    notifyListeners();
+  }
+
   void selectPeriod(HomeWidgetPeriod period) {
     _period = period;
     notifyListeners();
@@ -190,6 +208,9 @@ class WidgetConfigureViewModel extends ChangeNotifier {
     period: spec.period ? _period : null,
     avgPrice: spec.avgPrice ? _avgPrice : null,
     trades: spec.avgPrice ? _trades : null,
+    chartInterval: spec.chart ? _chartInterval : null,
+    // 항상 같은 순서로 저장한다.
+    chartIndicators: spec.chart ? [for (final indicator in ChartIndicator.values) if (_chartIndicators.contains(indicator)) indicator] : null,
     span: _span,
   );
 

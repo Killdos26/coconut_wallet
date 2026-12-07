@@ -1,5 +1,6 @@
 import 'package:coconut_wallet/enums/fiat_enums.dart';
 import 'package:coconut_wallet/model/home/home_item.dart';
+import 'package:coconut_wallet/services/chart/kline.dart' show ChartIndicator, ChartInterval;
 import 'package:collection/collection.dart';
 
 enum HomeWidgetPeriod {
@@ -88,6 +89,9 @@ class HomeWidgetSettingsSpec {
   /// 값은 위젯 설정([HomeWidgetSettings.avgPrice])에 저장한다.
   final bool avgPrice;
 
+  /// 차트 시간봉과 겹쳐 볼 지표 선택
+  final bool chart;
+
   /// 통화를 하나만 고르는 위젯의 기본 통화. null이면 앱 기본 통화.
   final FiatCode? defaultFiat;
 
@@ -104,12 +108,13 @@ class HomeWidgetSettingsSpec {
     this.fakeBalance = false,
     this.goals = false,
     this.avgPrice = false,
+    this.chart = false,
     this.defaultFiat,
     this.sizes = const [],
   });
 
   bool get isEmpty =>
-      !wallets && currencies == HomeWidgetCurrencyMode.none && !period && !fakeBalance && !goals && !avgPrice && sizes.isEmpty;
+      !wallets && currencies == HomeWidgetCurrencyMode.none && !period && !fakeBalance && !goals && !avgPrice && !chart && sizes.isEmpty;
 }
 
 /// 홈에 놓인 위젯 하나의 설정값
@@ -120,6 +125,8 @@ class HomeWidgetSettings {
   static const _periodKey = 'period';
   static const _avgPriceKey = 'avgPrice';
   static const _tradesKey = 'trades';
+  static const _chartIntervalKey = 'chartInterval';
+  static const _chartIndicatorsKey = 'chartIndicators';
 
   /// null이면 전체 지갑
   final List<int>? walletIds;
@@ -132,11 +139,17 @@ class HomeWidgetSettings {
   /// 가져온 거래 내역(오래된 것부터). 있으면 수량·원금·평단을 거래로 계산하고, 없으면 [avgPrice]로 고정한다.
   final List<TradeRecord>? trades;
 
+  /// 차트 시간봉. null이면 [ChartInterval.defaultInterval].
+  final ChartInterval? chartInterval;
+
+  /// 차트에 겹쳐 그릴 지표. null이나 빈 목록이면 지표 없음.
+  final List<ChartIndicator>? chartIndicators;
+
   /// 고른 위젯 크기
   /// 설정값이 아니라 [HomeItem.span]으로 저장하므로 [toConfiguration]에는 넣지 않는다.
   final HomeSpan? span;
 
-  const HomeWidgetSettings({this.walletIds, this.fiats, this.period, this.avgPrice, this.trades, this.span});
+  const HomeWidgetSettings({this.walletIds, this.fiats, this.period, this.avgPrice, this.trades, this.chartInterval, this.chartIndicators, this.span});
 
   factory HomeWidgetSettings.fromConfiguration(Map<String, Object?> configuration) {
     final walletIds = configuration[_walletIdsKey];
@@ -154,6 +167,11 @@ class HomeWidgetSettings {
       period: HomeWidgetPeriod.values.firstWhereOrNull((value) => value.name == period),
       avgPrice: avgPrice is int && avgPrice > 0 ? avgPrice : null,
       trades: _parseTrades(trades),
+      chartInterval: ChartInterval.fromCode(configuration[_chartIntervalKey]),
+      chartIndicators:
+          configuration[_chartIndicatorsKey] is List
+              ? [for (final code in configuration[_chartIndicatorsKey] as List) ChartIndicator.fromCode(code)].nonNulls.toList()
+              : null,
     );
   }
 
@@ -193,7 +211,11 @@ class HomeWidgetSettings {
       _tradesKey: [
         for (final trade in trades!) [trade.day, trade.isBuy ? 1 : 0, trade.qty, trade.amount, trade.orderNo, trade.time],
       ],
+    if (chartInterval != null) _chartIntervalKey: chartInterval!.code,
+    if (chartIndicators != null) _chartIndicatorsKey: [for (final indicator in chartIndicators!) indicator.code],
   };
+
+  ChartInterval get interval => chartInterval ?? ChartInterval.defaultInterval;
 
   int get days => (period ?? HomeWidgetPeriod.week).days;
 
@@ -205,6 +227,8 @@ class HomeWidgetSettings {
       other.period == period &&
       other.avgPrice == avgPrice &&
       const ListEquality<TradeRecord>().equals(other.trades, trades) &&
+      other.chartInterval == chartInterval &&
+      const ListEquality<ChartIndicator>().equals(other.chartIndicators, chartIndicators) &&
       other.span == span;
 
   @override
@@ -214,6 +238,8 @@ class HomeWidgetSettings {
     period,
     avgPrice,
     Object.hashAll(trades ?? const []),
+    chartInterval,
+    Object.hashAll(chartIndicators ?? const []),
     span,
   );
 }

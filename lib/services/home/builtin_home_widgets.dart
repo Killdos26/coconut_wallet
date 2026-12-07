@@ -11,6 +11,9 @@ import 'package:coconut_wallet/model/home/home_widget_settings.dart';
 import 'package:coconut_wallet/providers/view_model/home/hodl_insights_view_model.dart';
 import 'package:coconut_wallet/providers/view_model/home/home_widgets_view_model.dart';
 import 'package:coconut_wallet/screens/home/avg_price_pnl_screen.dart';
+import 'package:coconut_wallet/screens/home/btc_wave_screen.dart';
+import 'package:coconut_wallet/services/chart/kline.dart';
+import 'package:coconut_wallet/widgets/features/home/widgets/btc_candle_view.dart';
 import 'package:coconut_wallet/screens/home/hodl_insights_screen.dart';
 import 'package:coconut_wallet/providers/view_model/home/wallet_stack_list_view_model.dart';
 import 'package:coconut_wallet/screens/home/wallet_stack_list_screen.dart';
@@ -287,6 +290,25 @@ List<HomeItemDefinition> builtinHomeWidgets() => [
         dayLabels: pnl == null ? const [] : _dayLabels(pnl.series.length, count: item.span == HomeSpan.wide ? 5 : 2),
         emptyText: t.home_widgets.no_avg_price,
         wide: item.span == HomeSpan.wide,
+      );
+    },
+  ),
+  BuiltinHomeWidget(
+    id: HomeItemIds.btcChart,
+    onTap: (context, item) => BtcWaveScreen.open(context),
+    spans: const [HomeSpan.wide, HomeSpan.small],
+    category: HomeItemCategory.balance,
+    settings: const HomeWidgetSettingsSpec(chart: true, sizes: [HomeSpan.wide, HomeSpan.small]),
+    // 지갑 데이터가 필요 없어서 기다리지 않는다. 캔들은 위젯이 직접 받는다.
+    isLoading: (viewModel, settings) => false,
+    name: () => t.home_widgets.btc_chart,
+    builder: (context, viewModel, item) {
+      final settings = _settingsOf(item);
+      return BtcCandleView(
+        interval: settings.interval,
+        indicators: {...?settings.chartIndicators},
+        wide: item.span == HomeSpan.wide,
+        errorText: t.home_widgets.btc_chart_error,
       );
     },
   ),

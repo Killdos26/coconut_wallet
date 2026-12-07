@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:coconut_wallet/model/home/home_widget_settings.dart';
+import 'package:coconut_wallet/services/chart/kline.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -29,5 +30,24 @@ void main() {
       ],
     });
     expect(restored.trades!.length, 1);
+  });
+
+  test('차트 시간봉과 지표를 저장했다가 읽는다', () {
+    const settings = HomeWidgetSettings(
+      chartInterval: ChartInterval.h1,
+      chartIndicators: [ChartIndicator.ma, ChartIndicator.bollinger],
+    );
+    final json = jsonDecode(jsonEncode(settings.toConfiguration())) as Map<String, Object?>;
+    final restored = HomeWidgetSettings.fromConfiguration(json);
+    expect(restored, settings);
+    expect(restored.interval, ChartInterval.h1);
+    // 저장값이 없으면 4시간봉, 지표 없음
+    final empty = HomeWidgetSettings.fromConfiguration(const {});
+    expect(empty.interval, ChartInterval.h4);
+    expect(empty.chartIndicators, isNull);
+    // 모르는 코드는 건너뛴다
+    final odd = HomeWidgetSettings.fromConfiguration({'chartInterval': 'zz', 'chartIndicators': ['ma', 'foo']});
+    expect(odd.interval, ChartInterval.h4);
+    expect(odd.chartIndicators, [ChartIndicator.ma]);
   });
 }
