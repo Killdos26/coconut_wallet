@@ -5,8 +5,12 @@ name: Build Android APK (mainnet)
 #   (디버그 키는 빌드마다 달라서 같은 폰에 업데이트로 덮어 설치할 수 없다)
 # - Firebase 끔(USE_FIREBASE=false), google-services.json 불필요
 # - release/** 브랜치에 푸시하거나 수동 실행에서 release를 켜면 GitHub Release를 만들고 APK를 붙인다.
-#   버전은 pubspec의 version을 바탕으로 '<버전>-kd.<N>'(N은 릴리즈마다 +1), 빌드 번호는 pubspec 빌드 번호 + N 이다.
+#   버전은 pubspec의 version을 바탕으로 '<버전>-kd.<N>'(N은 릴리즈마다 +1), 빌드 번호는 pubspec 빌드 번호 + 실행 번호다.
+# - GitHub의 Releases에서 '새 릴리즈 작성'으로 태그와 대상 브랜치를 골라 게시하면 그 브랜치를 빌드해 APK를 그 릴리즈에 붙인다.
+#   이때 앱 버전은 태그 이름(앞의 v 제외)이고, 빌드 번호는 pubspec 빌드 번호 + 실행 번호라 항상 커진다.
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       release:
@@ -73,18 +77,30 @@ jobs:
         id: version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          IS_RELEASE: ${{ startsWith(github.ref, 'refs/heads/release/') || (github.event_name == 'workflow_dispatch' && inputs.release) }}
+          IS_RELEASE: ${{ github.event_name == 'release' || startsWith(github.ref, 'refs/heads/release/') || (github.event_name == 'workflow_dispatch' && inputs.release) }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           echo "release=$IS_RELEASE" >> "$GITHUB_OUTPUT"
           if [ "$IS_RELEASE" != "true" ]; then exit 0; fi
           full=$(grep -m1 '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//')
           base=${full%%+*}
           build=${full##*+}
+          if [ -n "$RELEASE_TAG" ]; then
+            # Releases 화면에서 만든 릴리즈: 태그 이름이 곧 앱 버전이다.
+            version=${RELEASE_TAG#v}
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+            echo "build_number=$(( build + RUN_NUMBER ))" >> "$GITHUB_OUTPUT"
+            echo "Release version from tag: $version (build $(( build + RUN_NUMBER )))"
+            exit 0
+          fi
           last=$(gh release list --limit 200 --json tagName -q '.[].tagName' | sed -n "s/^v${base//./\\.}-kd\.\([0-9][0-9]*\)$/\1/p" | sort -n | tail -1)
           next=$(( ${last:-0} + 1 ))
           echo "version=${base}-kd.${next}" >> "$GITHUB_OUTPUT"
-          echo "build_number=$(( build + next ))" >> "$GITHUB_OUTPUT"
-          echo "Release version: ${base}-kd.${next} (build $(( build + next )))"
+          echo "tag=v${base}-kd.${next}" >> "$GITHUB_OUTPUT"
+          echo "build_number=$(( build + RUN_NUMBER ))" >> "$GITHUB_OUTPUT"
+          echo "Release version: ${base}-kd.${next} (build $(( build + RUN_NUMBER )))"
 
       # 저장소에 없는(.gitignore) 환경 파일. pubspec의 assets에 3개 모두 선언돼 있어 없으면 번들링이 실패한다.
       # Firebase 값은 USE_FIREBASE=true일 때만 읽으므로 비워 둔다. (README의 Environment Variables 참고)
@@ -187,11 +203,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          FROM_RELEASE_EVENT: ${{ github.event_name == 'release' }}
         run: |
           apk="coconut-wallet-kd-${VERSION}.apk"
           cp "$(ls build/app/outputs/flutter-apk/*-release.apk | head -1)" "$apk"
-          gh release create "v${VERSION}" "$apk" \
-            --target "$GITHUB_SHA" \
-            --title "Coconut Wallet KD v${VERSION}" \
-            --generate-notes \
-            --notes "패키지명 onl.coconut.wallet.kd (공식 앱과 따로 설치됩니다)."
+          if [ "$FROM_RELEASE_EVENT" = "true" ]; then
+            # 사용자가 만든 릴리즈에 APK만 붙인다.
+            gh release upload "$TAG" "$apk" --clobber
+          else
+            gh release create "$TAG" "$apk" \
+              --target "$GITHUB_SHA" \
+              --title "Coconut Wallet KD $TAG" \
+              --generate-notes \
+              --notes "패키지명 onl.coconut.wallet.kd (공식 앱과 따로 설치됩니다)."
+          fi
