@@ -258,6 +258,7 @@ List<HomeItemDefinition> builtinHomeWidgets() => [
         priceLabel: t.home_widgets.current_price,
         priceText: formatHomeFiat(viewModel.priceOf(fiat), fiat),
         values: pnl?.series ?? const [],
+        dayLabels: pnl == null ? const [] : _dayLabels(pnl.series.length, count: item.span == HomeSpan.wide ? 5 : 2),
         emptyText: t.home_widgets.no_avg_price,
         wide: item.span == HomeSpan.wide,
       );

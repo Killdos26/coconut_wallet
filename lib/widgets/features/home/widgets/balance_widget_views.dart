@@ -399,6 +399,9 @@ class AvgPricePnlView extends StatelessWidget {
   final String priceLabel;
   final String priceText;
   final List<double> values;
+
+  /// 차트 아래 날짜 라벨. 비어 있으면 표시하지 않는다.
+  final List<String> dayLabels;
   final String emptyText;
   final bool wide;
 
@@ -413,6 +416,7 @@ class AvgPricePnlView extends StatelessWidget {
     required this.priceLabel,
     required this.priceText,
     required this.values,
+    required this.dayLabels,
     required this.emptyText,
     required this.wide,
   });
@@ -475,6 +479,7 @@ class AvgPricePnlView extends StatelessWidget {
       ],
     );
     final chart = _PnlChart(values: values, color: tone);
+    final labels = dayLabels.isEmpty ? null : _PnlDayLabels(labels: dayLabels);
 
     if (wide) {
       return HomeWidgetCard(
@@ -489,7 +494,16 @@ class AvgPricePnlView extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 16),
-            Expanded(flex: 6, child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: chart)),
+            Expanded(
+              flex: 6,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: chart)),
+                  if (labels != null) labels,
+                ],
+              ),
+            ),
           ],
         ),
       );
@@ -500,9 +514,37 @@ class AvgPricePnlView extends StatelessWidget {
         children: [
           header,
           Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: chart)),
+          if (labels != null) ...[labels, const SizedBox(height: 4)],
           _PnlPriceLine(label: avgPriceLabel, value: avgPriceText),
         ],
       ),
+    );
+  }
+}
+
+/// 차트 아래 날짜 라벨 줄
+class _PnlDayLabels extends StatelessWidget {
+  final List<String> labels;
+
+  const _PnlDayLabels({required this.labels});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.coconutColors.tertiaryText;
+    return Row(
+      key: const Key('avg-price-pnl-day-labels'),
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final (index, label) in labels.indexed) ...[
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, maxLines: 1, style: CoconutTypography.caption_10_Number.copyWith(color: color)),
+            ),
+          ),
+          if (index < labels.length - 1) const SizedBox(width: 2),
+        ],
+      ],
     );
   }
 }
