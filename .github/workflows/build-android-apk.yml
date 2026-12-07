@@ -50,6 +50,43 @@ jobs:
           printf 'NETWORK_TYPE=testnet\n' > testnet.env
           printf 'NETWORK_TYPE=mainnet\n' > mainnet.env
 
+      # ---- 네이티브 브릿지 (저장소에 없는 빌드 산출물) ----
+      # BitBox02: gomobile -> android/app/libs/bitboxbridge.aar (Makefile의 gomobile-android)
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+
+      - name: Build BitBox bridge (gomobile)
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          gomobile init
+          (cd go && go mod tidy)
+          make gomobile-android
+
+      # Trezor: Rust(UniFFI) -> jniLibs/*.so + Kotlin 바인딩 (Makefile의 trezor-android)
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rust/trezor-bridge
+
+      - name: Install protoc and cargo-ndk
+        run: |
+          sudo apt-get update && sudo apt-get install -y protobuf-compiler
+          cargo install cargo-ndk --locked
+
+      - name: Build Trezor bridge
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: make trezor-android
+
       - run: flutter pub get
 
       # Makefile의 `make ready`와 같은 생성 단계
