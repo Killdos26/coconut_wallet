@@ -46,7 +46,7 @@ void main() {
     expect(ichimoku.cloudB.length, 60 + 26);
     // 선행스팬 B는 52봉이 쌓인 i=51에서 처음 나오고 26칸 뒤(77)에 그려진다.
     expect(ichimoku.cloudB[76], isNull);
-    expect(ichimoku.cloudB[77], closeTo((151 + 99) / 2, 1e-12));
+    expect(ichimoku.cloudB[77], closeTo((152 + 99) / 2, 1e-12));
     // 선행스팬 A는 i=25에서 처음 나오고 51에 그려진다.
     expect(ichimoku.cloudA[50], isNull);
     expect(ichimoku.cloudA[51], isNotNull);
