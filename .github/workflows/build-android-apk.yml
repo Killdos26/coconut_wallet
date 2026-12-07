@@ -213,10 +213,14 @@ jobs:
           if [ "$FROM_RELEASE_EVENT" = "true" ]; then
             # 사용자가 만든 릴리즈에 APK만 붙인다.
             gh release upload "$TAG" "$apk" --clobber
+            # 설명을 비워 둔 릴리즈에는 사용법(바이낸스 CSV 받기와 적용 방법)을 채운다. 직접 쓴 설명은 건드리지 않는다.
+            if [ -z "$(gh release view "$TAG" --json body -q .body)" ]; then
+              gh release edit "$TAG" --notes-file docs/release-notes-kd.md
+            fi
           else
             gh release create "$TAG" "$apk" \
               --target "$GITHUB_SHA" \
               --title "Coconut Wallet KD $TAG" \
               --generate-notes \
-              --notes "패키지명 onl.coconut.wallet.kd (공식 앱과 따로 설치됩니다)."
+              --notes-file docs/release-notes-kd.md
           fi
