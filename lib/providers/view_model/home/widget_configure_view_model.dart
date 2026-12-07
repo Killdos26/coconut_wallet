@@ -15,7 +15,9 @@ class WidgetConfigureViewModel extends ChangeNotifier {
   final bool isNew;
 
   late final FiatCode defaultFiat = _preferenceProvider.selectedFiat;
-  late final List<FiatCode> fiatOptions = fiatsWithDefaultFirst(defaultFiat);
+  /// 이 위젯의 기본 통화. 위젯이 따로 정하지 않으면 앱 기본 통화.
+  late final FiatCode widgetDefaultFiat = spec.defaultFiat ?? defaultFiat;
+  late final List<FiatCode> fiatOptions = fiatsWithDefaultFirst(widgetDefaultFiat);
 
   final Set<int> _walletIds = {};
   bool _allWallets = true;
@@ -56,7 +58,7 @@ class WidgetConfigureViewModel extends ChangeNotifier {
     _fiats = switch (spec.currencies) {
       HomeWidgetCurrencyMode.none => const [],
       _ when initial?.fiats != null => initial!.fiats!.take(spec.maxCurrencies).toList(),
-      HomeWidgetCurrencyMode.single => [spec.defaultFiat ?? defaultFiat],
+      HomeWidgetCurrencyMode.single => [widgetDefaultFiat],
       HomeWidgetCurrencyMode.multiple => fiatOptions.take(spec.maxCurrencies).toList(),
     };
     _span = spec.sizes.isEmpty ? null : (spec.sizes.contains(initialSpan) ? initialSpan : spec.sizes.first);

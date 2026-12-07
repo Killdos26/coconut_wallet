@@ -1,12 +1,23 @@
-name: Build Android APK (mainnet, debug-signed)
+name: Build Android APK (mainnet)
 
 # 개인 포크에서 설치용 APK를 만든다. 스토어 배포용이 아니다.
-# - 서명: 디버그 키(ANDROID_USE_DEBUG_SIGNING_FOR_RELEASE_RUN)
+# - 서명: 저장소 시크릿에 고정 키(ANDROID_KEYSTORE_BASE64 등)가 있으면 그 키, 없으면 디버그 키
+#   (디버그 키는 빌드마다 달라서 같은 폰에 업데이트로 덮어 설치할 수 없다)
 # - Firebase 끔(USE_FIREBASE=false), google-services.json 불필요
+# - release/** 브랜치에 푸시하거나 수동 실행에서 release를 켜면 GitHub Release를 만들고 APK를 붙인다.
+#   버전은 pubspec의 version을 바탕으로 '<버전>-kd.<N>'(N은 릴리즈마다 +1), 빌드 번호는 pubspec 빌드 번호 + N 이다.
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'GitHub Release를 만들고 APK를 붙인다'
+        type: boolean
+        default: true
   push:
-    branches: ['feature/**']
+    branches: ['feature/**', 'release/**']
+
+permissions:
+  contents: write
 
 concurrency:
   group: apk-${{ github.ref }}
@@ -16,8 +27,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      ANDROID_USE_DEBUG_SIGNING_FOR_RELEASE_RUN: 'true'
     steps:
       - uses: actions/checkout@v4
 
@@ -37,10 +46,45 @@ jobs:
           channel: stable
           cache: true
 
-      # 저장소에 없는(.gitignore) 서명 설정 파일. 디버그 서명을 쓰므로 값은 자리만 채운다.
-      - name: Create placeholder key_mainnet.properties
+      # 저장소에 없는(.gitignore) 서명 설정 파일.
+      # 고정 키 시크릿이 있으면 그 키로 서명하고, 없으면 디버그 키(자리만 채움)를 쓴다.
+      - name: Configure signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          printf 'keyAlias=androiddebugkey\nstoreFile=%s/.android/debug.keystore\n' "$HOME" > android/key_mainnet.properties
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kd-release.jks"
+            printf 'keyAlias=%s\nstoreFile=%s\n' "$KEY_ALIAS" "$RUNNER_TEMP/kd-release.jks" > android/key_mainnet.properties
+            echo "ANDROID_USE_DEBUG_SIGNING_FOR_RELEASE_RUN=false" >> "$GITHUB_ENV"
+            echo "ANDROID_SIGNING_STORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_SIGNING_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "Signing with the fixed release key"
+          else
+            printf 'keyAlias=androiddebugkey\nstoreFile=%s/.android/debug.keystore\n' "$HOME" > android/key_mainnet.properties
+            echo "ANDROID_USE_DEBUG_SIGNING_FOR_RELEASE_RUN=true" >> "$GITHUB_ENV"
+            echo "::warning::No fixed signing key secrets; signing with a per-build debug key (updates over an installed app will fail)"
+          fi
+
+      # 릴리즈 빌드면 버전을 정한다. 같은 기본 버전의 기존 릴리즈 번호 중 가장 큰 N에 1을 더한다.
+      - name: Compute release version
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IS_RELEASE: ${{ startsWith(github.ref, 'refs/heads/release/') || (github.event_name == 'workflow_dispatch' && inputs.release) }}
+        run: |
+          echo "release=$IS_RELEASE" >> "$GITHUB_OUTPUT"
+          if [ "$IS_RELEASE" != "true" ]; then exit 0; fi
+          full=$(grep -m1 '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//')
+          base=${full%%+*}
+          build=${full##*+}
+          last=$(gh release list --limit 200 --json tagName -q '.[].tagName' | sed -n "s/^v${base//./\\.}-kd\.\([0-9][0-9]*\)$/\1/p" | sort -n | tail -1)
+          next=$(( ${last:-0} + 1 ))
+          echo "version=${base}-kd.${next}" >> "$GITHUB_OUTPUT"
+          echo "build_number=$(( build + next ))" >> "$GITHUB_OUTPUT"
+          echo "Release version: ${base}-kd.${next} (build $(( build + next )))"
 
       # 저장소에 없는(.gitignore) 환경 파일. pubspec의 assets에 3개 모두 선언돼 있어 없으면 번들링이 실패한다.
       # Firebase 값은 USE_FIREBASE=true일 때만 읽으므로 비워 둔다. (README의 Environment Variables 참고)
@@ -114,10 +158,12 @@ jobs:
 
       # Maven Central이 러너 IP에 429(Too Many Requests)를 돌려주는 일시 오류가 있어 재시도한다.
       - name: Build APK
+        env:
+          VERSION_ARGS: ${{ steps.version.outputs.release == 'true' && format('--build-name {0} --build-number {1}', steps.version.outputs.version, steps.version.outputs.build_number) || '' }}
         run: |
           set -o pipefail
           for attempt in 1 2 3 4; do
-            if flutter build apk --flavor mainnet --release --dart-define=USE_FIREBASE=false 2>&1 | tee build.log; then
+            if flutter build apk --flavor mainnet --release --dart-define=USE_FIREBASE=false $VERSION_ARGS 2>&1 | tee build.log; then
               exit 0
             fi
             # 네트워크 일시 오류일 때만 재시도한다. 컴파일 에러 같은 확정 오류는 바로 멈춘다.
@@ -135,3 +181,17 @@ jobs:
           name: coconut-wallet-mainnet-apk
           path: build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          apk="coconut-wallet-kd-${VERSION}.apk"
+          cp "$(ls build/app/outputs/flutter-apk/*-release.apk | head -1)" "$apk"
+          gh release create "v${VERSION}" "$apk" \
+            --target "$GITHUB_SHA" \
+            --title "Coconut Wallet KD v${VERSION}" \
+            --generate-notes \
+            --notes "패키지명 onl.coconut.wallet.kd (공식 앱과 따로 설치됩니다)."

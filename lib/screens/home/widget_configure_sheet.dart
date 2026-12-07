@@ -402,7 +402,7 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
       HomeConfigureCheckRow(
         key: ValueKey('widget-configure-fiat-${fiat.code}'),
         label: fiat.code,
-        note: fiat == viewModel.defaultFiat ? t.home_edit.currency_default : null,
+        note: fiat == viewModel.widgetDefaultFiat ? t.home_edit.currency_default : null,
         checked: viewModel.isFiatSelected(fiat),
         enabled: viewModel.canSelectFiat(fiat),
         showDivider: index < viewModel.fiatOptions.length - 1,
