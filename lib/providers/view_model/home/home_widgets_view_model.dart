@@ -187,6 +187,29 @@ class HomeWidgetsViewModel extends ChangeNotifier {
     return [for (final close in past) close.round(), price];
   }
 
+  /// 평단가 대비 평가손익. 시세나 평단이 없으면 null.
+  /// 보유 수량은 현재 잔액으로 고정하고, 날짜별 손익은 그날 종가와 평단의 차이로 계산한다.
+  HomeAvgPricePnl? avgPricePnl({
+    List<int>? walletIds,
+    required FiatCode fiat,
+    required int? avgPrice,
+    required int days,
+  }) {
+    final price = priceOf(fiat);
+    if (price == null || avgPrice == null || avgPrice <= 0) return null;
+    final sats = totalBalance(walletIds);
+    final btc = sats / 100000000;
+    final prices = dailyPrices(fiat, days: days) ?? [price];
+    return HomeAvgPricePnl(
+      balance: sats,
+      avgPrice: avgPrice,
+      price: price,
+      pnl: btc * (price - avgPrice),
+      rate: (price - avgPrice) / avgPrice,
+      series: [for (final p in prices) btc * (p - avgPrice)],
+    );
+  }
+
   /// 어제 종가 대비 현재 시세 변화율. 시세나 과거 종가가 없으면 null.
   double? priceChange24h(FiatCode fiatCode) {
     final closes = _closesOf(fiatCode);

@@ -218,6 +218,52 @@ List<HomeItemDefinition> builtinHomeWidgets() => [
     },
   ),
   BuiltinHomeWidget(
+    id: HomeItemIds.avgPricePnl,
+    spans: const [HomeSpan.small, HomeSpan.wide],
+    category: HomeItemCategory.balance,
+    settings: const HomeWidgetSettingsSpec(
+      wallets: true,
+      currencies: HomeWidgetCurrencyMode.single,
+      period: true,
+      periods: [HomeWidgetPeriod.week, HomeWidgetPeriod.month],
+      avgPrice: true,
+      sizes: [HomeSpan.wide, HomeSpan.small],
+    ),
+    isLoading:
+        (viewModel, settings) =>
+            viewModel.isWalletDataLoading ||
+            viewModel.isPriceLoading(_fiatOf(viewModel, settings)) ||
+            viewModel.isDailyClosesLoading(_fiatOf(viewModel, settings)),
+    name: () => t.home_widgets.avg_price_pnl,
+    builder: (context, viewModel, item) {
+      final settings = _settingsOf(item);
+      final fiat = _fiatOf(viewModel, settings);
+      final pnl = viewModel.avgPricePnl(
+        walletIds: settings.walletIds,
+        fiat: fiat,
+        avgPrice: settings.avgPrice,
+        days: settings.days,
+      );
+      final sign = pnl == null ? 0 : pnl.pnl.round().sign;
+      return AvgPricePnlView(
+        title: '${t.home_widgets.avg_price_pnl} (${fiat.code})',
+        pnlText:
+            pnl == null
+                ? null
+                : '${sign > 0 ? '+' : (sign < 0 ? '-' : '')}${pnl.pnl.abs().round().toThousandsSeparatedString()}',
+        rate: pnl?.rate,
+        sign: sign,
+        avgPriceLabel: t.home_widgets.avg_price,
+        avgPriceText: formatHomeFiat(settings.avgPrice, fiat),
+        priceLabel: t.home_widgets.current_price,
+        priceText: formatHomeFiat(viewModel.priceOf(fiat), fiat),
+        values: pnl?.series ?? const [],
+        emptyText: t.home_widgets.no_avg_price,
+        wide: item.span == HomeSpan.wide,
+      );
+    },
+  ),
+  BuiltinHomeWidget(
     id: HomeItemIds.bitcoinBalanceByFiat,
     span: HomeSpan.small,
     category: HomeItemCategory.balance,

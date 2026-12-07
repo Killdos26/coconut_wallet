@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' show FontFeature;
+
 import 'package:coconut_design_system/coconut_design_system.dart' show CoconutTypography;
 import 'package:coconut_wallet/design_system/context/coconut_theme_context_extension.dart';
 import 'package:coconut_wallet/enums/fiat_enums.dart';
@@ -378,4 +381,222 @@ class BalanceChangeOverTimeView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 평단 손익. 바이낸스의 PNL처럼 손익 금액과 수익률, 손익 추이(0 기준선)를 보여 준다.
+/// [pnlText]가 null이면 평단가나 시세가 아직 없는 것이다.
+class AvgPricePnlView extends StatelessWidget {
+  final String title;
+  final String? pnlText;
+
+  /// (현재가 - 평단) / 평단
+  final double? rate;
+
+  /// 위 금액들의 부호. 색을 정한다.
+  final int sign;
+  final String avgPriceLabel;
+  final String avgPriceText;
+  final String priceLabel;
+  final String priceText;
+  final List<double> values;
+  final String emptyText;
+  final bool wide;
+
+  const AvgPricePnlView({
+    super.key,
+    required this.title,
+    required this.pnlText,
+    required this.rate,
+    required this.sign,
+    required this.avgPriceLabel,
+    required this.avgPriceText,
+    required this.priceLabel,
+    required this.priceText,
+    required this.values,
+    required this.emptyText,
+    required this.wide,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.coconutColors;
+    final pnlText = this.pnlText;
+    if (pnlText == null) {
+      return HomeWidgetCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: CoconutTypography.body3_12_Bold.copyWith(color: colors.secondaryText)),
+            Expanded(
+              child: Center(
+                child: Text(
+                  emptyText,
+                  textAlign: TextAlign.center,
+                  style: CoconutTypography.body3_12.copyWith(color: colors.tertiaryText),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final tone = homePriceColorOf(context, sign.toDouble(), neutral: colors.primaryText);
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(title, style: CoconutTypography.caption_10.copyWith(color: colors.secondaryText)),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            pnlText,
+            key: const Key('avg-price-pnl-amount'),
+            maxLines: 1,
+            style: CoconutTypography.heading4_18_NumberBold.copyWith(
+              color: tone,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+        const SizedBox(height: 2),
+        HomeTrendChange(key: const Key('avg-price-pnl-rate'), rate: rate),
+      ],
+    );
+    final prices = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _PnlPriceLine(label: avgPriceLabel, value: avgPriceText),
+        const SizedBox(height: 2),
+        _PnlPriceLine(label: priceLabel, value: priceText),
+      ],
+    );
+    final chart = _PnlChart(values: values, color: tone);
+
+    if (wide) {
+      return HomeWidgetCard(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              flex: 5,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [header, const Spacer(), prices],
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(flex: 6, child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: chart)),
+          ],
+        ),
+      );
+    }
+    return HomeWidgetCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          header,
+          Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: chart)),
+          _PnlPriceLine(label: avgPriceLabel, value: avgPriceText),
+        ],
+      ),
+    );
+  }
+}
+
+class _PnlPriceLine extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _PnlPriceLine({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.coconutColors;
+    return Row(
+      children: [
+        Text(label, style: CoconutTypography.caption_10.copyWith(color: colors.tertiaryText)),
+        const SizedBox(width: 6),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: CoconutTypography.caption_10_Number.copyWith(
+                color: colors.secondaryText,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 손익 추이선과 0(평단) 기준 점선
+class _PnlChart extends StatelessWidget {
+  static const strokeWidth = 2.0;
+
+  final List<double> values;
+  final Color color;
+
+  const _PnlChart({required this.values, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    if (values.length < 2) return const SizedBox.shrink();
+    // 0이 항상 보이도록 범위에 포함한다.
+    final minimum = math.min(0.0, values.reduce(math.min));
+    final maximum = math.max(0.0, values.reduce(math.max));
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CustomPaint(
+          painter: _ZeroLinePainter(
+            minimum: minimum,
+            maximum: maximum,
+            inset: strokeWidth,
+            color: context.coconutColors.tertiaryText.withValues(alpha: 0.5),
+          ),
+        ),
+        HomeSparkline(values: values, color: color, strokeWidth: strokeWidth, minimum: minimum, maximum: maximum),
+      ],
+    );
+  }
+}
+
+class _ZeroLinePainter extends CustomPainter {
+  final double minimum;
+  final double maximum;
+  final double inset;
+  final Color color;
+
+  const _ZeroLinePainter({required this.minimum, required this.maximum, required this.inset, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final range = maximum - minimum;
+    if (range <= 0 || size.isEmpty) return;
+    final y = inset + (size.height - inset * 2) * (1 - (0 - minimum) / range);
+    final paint =
+        Paint()
+          ..color = color
+          ..strokeWidth = 1;
+    for (var x = 0.0; x < size.width; x += 6) {
+      canvas.drawLine(Offset(x, y), Offset(math.min(x + 3, size.width), y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ZeroLinePainter oldDelegate) =>
+      oldDelegate.minimum != minimum ||
+      oldDelegate.maximum != maximum ||
+      oldDelegate.inset != inset ||
+      oldDelegate.color != color;
 }

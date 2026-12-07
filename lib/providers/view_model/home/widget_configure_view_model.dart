@@ -22,6 +22,7 @@ class WidgetConfigureViewModel extends ChangeNotifier {
   List<FiatCode> _fiats = [];
   HomeWidgetPeriod _period = HomeWidgetPeriod.week;
   HomeSpan? _span;
+  int? _avgPrice;
 
   late final bool _wasFakeBalanceActive = _preferenceProvider.isFakeBalanceActive;
   late final int? _savedFakeBalance = _preferenceProvider.fakeBalanceTotalAmount;
@@ -58,6 +59,7 @@ class WidgetConfigureViewModel extends ChangeNotifier {
       HomeWidgetCurrencyMode.multiple => fiatOptions.take(spec.maxCurrencies).toList(),
     };
     _span = spec.sizes.isEmpty ? null : (spec.sizes.contains(initialSpan) ? initialSpan : spec.sizes.first);
+    _avgPrice = initial?.avgPrice;
     final savedPeriod = initial?.period;
     _period = savedPeriod != null && spec.periods.contains(savedPeriod) ? savedPeriod : spec.periods.first;
   }
@@ -67,6 +69,16 @@ class WidgetConfigureViewModel extends ChangeNotifier {
   bool isFiatSelected(FiatCode fiat) => _fiats.contains(fiat);
   HomeWidgetPeriod get period => _period;
   HomeSpan? get span => _span;
+  int? get avgPrice => _avgPrice;
+
+  /// 평단가 입력란 단위로 보여 줄 통화. 통화를 하나만 고르는 위젯에서 쓴다.
+  FiatCode get avgPriceFiat => _fiats.isEmpty ? defaultFiat : _fiats.first;
+
+  /// 0이나 빈 값은 입력 없음으로 본다.
+  void setAvgPrice(int? price) {
+    _avgPrice = price == null || price <= 0 ? null : price;
+    notifyListeners();
+  }
 
   void selectSpan(HomeSpan span) {
     _span = span;
@@ -138,6 +150,7 @@ class WidgetConfigureViewModel extends ChangeNotifier {
   bool get canSubmit {
     if (spec.fakeBalance && _fakeBalanceActive && (_fakeBalance == null || fakeBalanceExceedsSupply)) return false;
     if (spec.goals && wallets.any((wallet) => targetExceedsSupply(wallet.id))) return false;
+    if (spec.avgPrice && _avgPrice == null) return false;
     return true;
   }
 
@@ -159,6 +172,7 @@ class WidgetConfigureViewModel extends ChangeNotifier {
             : null,
     fiats: spec.currencies == HomeWidgetCurrencyMode.none ? null : _fiats,
     period: spec.period ? _period : null,
+    avgPrice: spec.avgPrice ? _avgPrice : null,
     span: _span,
   );
 

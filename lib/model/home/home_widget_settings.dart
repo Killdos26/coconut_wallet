@@ -40,6 +40,10 @@ class HomeWidgetSettingsSpec {
   /// 값은 위젯이 아니라 지갑에 저장한다.
   final bool goals;
 
+  /// 매수 평단가 입력(선택한 통화 기준 정수)
+  /// 값은 위젯 설정([HomeWidgetSettings.avgPrice])에 저장한다.
+  final bool avgPrice;
+
   /// 고를 수 있는 위젯 크기
   /// 고른 크기는 [HomeItem.span]에 저장한다.
   final List<HomeSpan> sizes;
@@ -52,11 +56,12 @@ class HomeWidgetSettingsSpec {
     this.periods = HomeWidgetPeriod.widgetPeriods,
     this.fakeBalance = false,
     this.goals = false,
+    this.avgPrice = false,
     this.sizes = const [],
   });
 
   bool get isEmpty =>
-      !wallets && currencies == HomeWidgetCurrencyMode.none && !period && !fakeBalance && !goals && sizes.isEmpty;
+      !wallets && currencies == HomeWidgetCurrencyMode.none && !period && !fakeBalance && !goals && !avgPrice && sizes.isEmpty;
 }
 
 /// 홈에 놓인 위젯 하나의 설정값
@@ -65,22 +70,27 @@ class HomeWidgetSettings {
   static const _walletIdsKey = 'walletIds';
   static const _fiatsKey = 'fiats';
   static const _periodKey = 'period';
+  static const _avgPriceKey = 'avgPrice';
 
   /// null이면 전체 지갑
   final List<int>? walletIds;
   final List<FiatCode>? fiats;
   final HomeWidgetPeriod? period;
 
+  /// 매수 평단가. [fiats]의 첫 통화 기준이고 null이면 아직 입력하지 않은 것.
+  final int? avgPrice;
+
   /// 고른 위젯 크기
   /// 설정값이 아니라 [HomeItem.span]으로 저장하므로 [toConfiguration]에는 넣지 않는다.
   final HomeSpan? span;
 
-  const HomeWidgetSettings({this.walletIds, this.fiats, this.period, this.span});
+  const HomeWidgetSettings({this.walletIds, this.fiats, this.period, this.avgPrice, this.span});
 
   factory HomeWidgetSettings.fromConfiguration(Map<String, Object?> configuration) {
     final walletIds = configuration[_walletIdsKey];
     final fiats = configuration[_fiatsKey];
     final period = configuration[_periodKey];
+    final avgPrice = configuration[_avgPriceKey];
     final parsedFiats =
         fiats is List
             ? fiats.map((code) => FiatCode.values.firstWhereOrNull((fiat) => fiat.code == code)).nonNulls.toList()
@@ -89,6 +99,7 @@ class HomeWidgetSettings {
       walletIds: walletIds is List ? walletIds.whereType<int>().toList() : null,
       fiats: parsedFiats == null || parsedFiats.isEmpty ? null : parsedFiats,
       period: HomeWidgetPeriod.values.firstWhereOrNull((value) => value.name == period),
+      avgPrice: avgPrice is int && avgPrice > 0 ? avgPrice : null,
     );
   }
 
@@ -96,6 +107,7 @@ class HomeWidgetSettings {
     if (walletIds != null) _walletIdsKey: walletIds,
     if (fiats != null) _fiatsKey: [for (final fiat in fiats!) fiat.code],
     if (period != null) _periodKey: period!.name,
+    if (avgPrice != null) _avgPriceKey: avgPrice,
   };
 
   int get days => (period ?? HomeWidgetPeriod.week).days;
@@ -106,9 +118,10 @@ class HomeWidgetSettings {
       const ListEquality<int>().equals(other.walletIds, walletIds) &&
       const ListEquality<FiatCode>().equals(other.fiats, fiats) &&
       other.period == period &&
+      other.avgPrice == avgPrice &&
       other.span == span;
 
   @override
   int get hashCode =>
-      Object.hash(Object.hashAll(walletIds ?? const []), Object.hashAll(fiats ?? const []), period, span);
+      Object.hash(Object.hashAll(walletIds ?? const []), Object.hashAll(fiats ?? const []), period, avgPrice, span);
 }

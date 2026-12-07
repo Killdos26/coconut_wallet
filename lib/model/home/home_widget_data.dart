@@ -109,3 +109,29 @@ class HomeSavingsGoal {
 }
 
 String formatGoalPercent(double ratio) => '${(ratio * 100).toStringAsFixed(1)}%';
+
+/// 평단 손익 위젯. 선택한 통화 기준.
+class HomeAvgPricePnl {
+  /// 범위 지갑들의 보유 수량(sats)
+  final int balance;
+  final int avgPrice;
+  final int price;
+
+  /// 평가금액 - 매수금액
+  final double pnl;
+
+  /// (현재가 - 평단) / 평단
+  final double rate;
+
+  /// 기간 동안 날짜별 손익(현재 보유 수량 기준). 마지막 값이 현재 손익이다.
+  final List<double> series;
+
+  const HomeAvgPricePnl({
+    required this.balance,
+    required this.avgPrice,
+    required this.price,
+    required this.pnl,
+    required this.rate,
+    required this.series,
+  });
+}

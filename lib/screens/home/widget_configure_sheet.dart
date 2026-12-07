@@ -2,6 +2,7 @@ import 'package:coconut_design_system/coconut_design_system.dart'
     show CoconutLayout, CoconutSwitch, CoconutTypography, Sizes;
 import 'package:coconut_wallet/config/number_format_config.dart';
 import 'package:coconut_wallet/design_system/context/coconut_theme_context_extension.dart';
+import 'package:coconut_wallet/extensions/int_extensions.dart';
 import 'package:coconut_wallet/localization/strings.g.dart';
 import 'package:coconut_wallet/model/home/home_item.dart';
 import 'package:coconut_wallet/model/home/home_item_definition.dart';
@@ -132,9 +133,20 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
     saveTarget: widget.spec.goals ? SharedPrefsRepository().updateWalletTarget : null,
   );
   final TextEditingController _fakeBalanceController = TextEditingController();
+  late final TextEditingController _avgPriceController = _createAvgPriceController();
   final Map<int, TextEditingController> _targetControllers = {};
   final Map<int, FocusNode> _targetFocusNodes = {};
   final Map<int, GlobalKey> _targetFieldKeys = {};
+
+  TextEditingController _createAvgPriceController() {
+    final saved = _viewModel.avgPrice;
+    final controller = TextEditingController(text: saved == null ? '' : saved.toThousandsSeparatedString());
+    controller.addListener(() {
+      final text = normalizeNumTextForNumParsing(controller.text);
+      _viewModel.setAvgPrice(text.isEmpty ? null : int.tryParse(text));
+    });
+    return controller;
+  }
 
   TextEditingController _targetController(int walletId) => _targetControllers.putIfAbsent(walletId, () {
     final saved = _viewModel.targetOf(walletId);
@@ -219,6 +231,7 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
   @override
   void dispose() {
     _fakeBalanceController.dispose();
+    _avgPriceController.dispose();
     _fakeBalanceFocusNode.dispose();
     _scrollController.dispose();
     for (final controller in _targetControllers.values) {
@@ -267,6 +280,7 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
               if (spec.currencies != HomeWidgetCurrencyMode.none) ..._buildCurrencies(viewModel),
               if (spec.period) ..._buildPeriods(viewModel),
               if (spec.goals) ..._buildGoals(viewModel),
+              if (spec.avgPrice) ..._buildAvgPrice(viewModel),
               if (spec.fakeBalance) ..._buildFakeBalance(viewModel),
             ],
           );
@@ -413,6 +427,40 @@ class _WidgetConfigureSheetState extends State<WidgetConfigureSheet> {
             ],
           ),
         ),
+    ];
+  }
+
+  List<Widget> _buildAvgPrice(WidgetConfigureViewModel viewModel) {
+    final colors = context.coconutColors;
+    final fiat = viewModel.avgPriceFiat;
+    return [
+      HomeConfigureSectionTitle(t.home_edit.avg_price, bottomPadding: Sizes.size4),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        child: Text(
+          t.home_edit.avg_price_description(fiat: fiat.code),
+          style: CoconutTypography.body3_12.copyWith(color: colors.secondaryText),
+        ),
+      ),
+      Padding(
+        key: const ValueKey('widget-configure-avg-price'),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+        child: CoconutTextField(
+          key: const ValueKey('widget-configure-avg-price-input'),
+          textInputType: const TextInputType.numberWithOptions(decimal: false),
+          textInputFormatter: const [FiatAmountInputFormatter(decimalPlaces: 0)],
+          placeholderText: t.home_edit.avg_price_placeholder,
+          isLengthVisible: false,
+          controller: _avgPriceController,
+          onChanged: (text) {},
+          backgroundColor: colors.inputSurface,
+          maxLength: 15,
+          suffix: Text(fiat.code, style: CoconutTypography.body2_14_Bold.copyWith(color: colors.primaryText)),
+          maxLines: 1,
+          clearButtonVisibility: CoconutTextFieldClearButtonVisibility.whenNotEmpty,
+          onClear: _avgPriceController.clear,
+        ),
+      ),
     ];
   }
 
