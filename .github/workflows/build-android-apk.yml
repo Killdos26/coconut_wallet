@@ -79,7 +79,8 @@ jobs:
 
       - name: Install protoc and cargo-ndk
         run: |
-          sudo apt-get update && sudo apt-get install -y protobuf-compiler
+          # 뒤의 uniffi-bindgen은 호스트(리눅스)용으로 빌드돼 btleplug(dbus)·rusb(libusb)의 시스템 라이브러리가 필요하다.
+          sudo apt-get update && sudo apt-get install -y protobuf-compiler pkg-config libdbus-1-dev libusb-1.0-0-dev libudev-dev
           cargo install cargo-ndk --locked
 
       - name: Build Trezor bridge
