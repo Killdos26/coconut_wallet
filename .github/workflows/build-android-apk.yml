@@ -58,9 +58,9 @@ jobs:
           cache-dependency-path: go/go.sum
 
       - name: Build BitBox bridge (gomobile)
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
+          # 러너에 설치된 NDK 경로(ANDROID_NDK_ROOT)를 쓴다. 워크플로 expression에서는 러너 환경변수를 읽을 수 없다.
+          export ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
           go install golang.org/x/mobile/cmd/gomobile@latest
           export PATH="$PATH:$(go env GOPATH)/bin"
           gomobile init
@@ -83,9 +83,9 @@ jobs:
           cargo install cargo-ndk --locked
 
       - name: Build Trezor bridge
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
-        run: make trezor-android
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
+          make trezor-android
 
       - run: flutter pub get
 
